@@ -89,7 +89,7 @@ Was dabei geprüft wird:
 | `node --check` auf das inline-JavaScript aus `ui/index.html` | `build_ui.sh` gzippt die Datei zu einem Byte-Array — der Compiler sieht nur noch Zahlen, ein JS-Syntaxfehler übersetzt **fehlerfrei** und würde geflasht |
 | Syntax der Python- und Shell-Werkzeuge | sie laufen sonst erst im Release-Moment das erste Mal |
 | `ui_asset.h` == `ui/index.html` | sonst läuft die geflashte Oberfläche der Quelle hinterher |
-| 63 Verhaltenstests gegen `tools/mock_api.py` | halten fest, dass der Geräteersatz **dieselben** Routen, Prüfungen und Statuscodes hat wie die Firmware |
+| 64 Verhaltenstests gegen `tools/mock_api.py` | halten fest, dass der Geräteersatz **dieselben** Routen, Prüfungen, Statuscodes und Antworten hat wie die Firmware (die OTA-Antwort wortgleich, gelesen aus `fan_controller.ino`) |
 
 Die Extraktion des JavaScripts (`tools/extract_ui_js.py`) ist **zeilentreu**: eine Fehlermeldung
 von `node` zeigt auf die Zeile in `ui/index.html`, nicht auf eine Position in einem Extrakt.

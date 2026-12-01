@@ -119,7 +119,10 @@ class H(http.server.BaseHTTPRequestHandler):
         self.wfile.write(roh)
 
     def _json(self, code, obj):
-        self._send(code, "application/json; charset=UTF-8", json.dumps(obj))
+        # Kompakt wie die Firmware (ArduinoJson bzw. feste Strings, ohne Leerzeichen):
+        # tools/release.sh prueft die OTA-Antwort wortwoertlich auf '"ok":true'.
+        self._send(code, "application/json; charset=UTF-8",
+                   json.dumps(obj, separators=(",", ":")))
 
     def _ok(self):
         """apiOk()"""
