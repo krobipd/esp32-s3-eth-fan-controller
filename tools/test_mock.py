@@ -12,8 +12,11 @@ Die Basis-URL ist absichtlich frei waehlbar: dieselben Tests laufen unveraendert
 ein echtes Geraet (dann sind es Abnahmetests) — NUR mit ausdruecklichem Auftrag.
 """
 import json
+import os
+import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 BASIS = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8077"
@@ -143,6 +146,23 @@ pruefe("neuer Luefter mit Pins wird angelegt", json_von(rumpf).get("ok") is True
 st, rumpf = ruf("/api/status")
 namen = [f["name"] for f in json_von(rumpf).get("fans", [])]
 pruefe("Name wurde sanitisiert (Neu Fan -> neu_fan)", "neu_fan" in namen, str(namen))
+
+# --- 10. OTA-Erfolg: Antwort wortgleich mit der Firmware ------------------------
+# tools/release.sh flash prueft die Antwort wortwoertlich auf '"ok":true'. Der Soll-Text
+# kommt aus fan_controller.ino, nicht aus einer Kopie hier -- was Mock und Geraet gleich
+# haben sollen, darf nur EINE Quelle haben. NUR gegen den lokalen Mock: gegen ein echtes
+# Geraet waere das ein Flash-Versuch.
+if urllib.parse.urlsplit(BASIS).hostname in ("127.0.0.1", "localhost"):
+    ino_pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "..", "fan_controller", "fan_controller.ino")
+    with open(ino_pfad, encoding="utf-8") as f:
+        m = re.search(r'c\.print\(F\("(\{\\"ok\\":true,.*?erfolgreich aktualisiert.*?)"\)\);',
+                      f.read())
+    soll = m.group(1).replace('\\"', '"') if m else None
+    st, rumpf = ruf("/ota", b"\xe9" * 64, ctype="application/octet-stream")
+    pruefe("/ota-Erfolg: Antwort wortgleich mit der Firmware",
+           soll is not None and st == 200 and rumpf == soll,
+           "-> %d %r (soll %r)" % (st, rumpf[:90], soll))
 
 print("\n%d Pruefungen, %d Fehler" % (anzahl, len(fehler)))
 if fehler:
