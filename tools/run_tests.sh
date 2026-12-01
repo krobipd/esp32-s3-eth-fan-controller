@@ -15,12 +15,19 @@ trap 'rm -rf "$TMP"' EXIT
 
 # Mit JEDEM verfuegbaren Compiler bauen: clang und gcc warnen unterschiedlich, und mit
 # -Werror faellt ein Befund schon dann auf, wenn ihn nur einer von beiden sieht.
+# Doppelte an der echten Binaerdatei erkennen ("c++" ist auf Linux g++, auf macOS clang++),
+# aufrufen aber ueber den gefundenen Pfad: Das Ziel eines Links kann relativ sein
+# ("../lib/llvm-19/bin/clang++"), und clang++ endet als Link auf "clang" -- unter diesem
+# Namen ist es der C-Treiber, und jeder Test scheitert beim Linken.
 UEBERSETZER=""
-for c in c++ g++ clang++; do
+GESEHEN=""
+for c in g++ clang++ c++; do
     command -v "$c" >/dev/null 2>&1 || continue
     pfad="$(command -v "$c")"
-    ziel="$(readlink "$pfad" 2>/dev/null || echo "$pfad")"
-    case " $UEBERSETZER " in *" $ziel "*) ;; *) UEBERSETZER="$UEBERSETZER $ziel" ;; esac
+    echt="$(realpath "$pfad" 2>/dev/null || echo "$pfad")"
+    case " $GESEHEN " in *" $echt "*) continue ;; esac
+    GESEHEN="$GESEHEN $echt"
+    UEBERSETZER="$UEBERSETZER $pfad"
 done
 [ -n "$UEBERSETZER" ] || { echo "FEHLER: kein C++-Compiler gefunden."; exit 1; }
 
