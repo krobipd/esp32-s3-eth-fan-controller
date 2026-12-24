@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.6.0
+
+- The web interface is available in English and German. The language follows the browser and can be switched at the top right
+- Error messages of the API and the log are now in English
+- The guides for wiring, building, usage, MQTT and API are available in English and German
+- Links to GitHub, Ko-fi and PayPal at the bottom of the web interface
+- The firmware file in a release is now called `fan-controller.bin`
+- MQTT topics, API addresses and stored settings are unchanged
+
 ## 5.5.0
 
 - Rejected updates now answer with a real error code, so an update that failed no longer looks like a success

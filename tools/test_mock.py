@@ -156,7 +156,7 @@ if urllib.parse.urlsplit(BASIS).hostname in ("127.0.0.1", "localhost"):
     ino_pfad = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                             "..", "fan_controller", "fan_controller.ino")
     with open(ino_pfad, encoding="utf-8") as f:
-        m = re.search(r'c\.print\(F\("(\{\\"ok\\":true,.*?erfolgreich aktualisiert.*?)"\)\);',
+        m = re.search(r'c\.print\(F\("(\{\\"ok\\":true,.*?Firmware updated.*?)"\)\);',
                       f.read())
     soll = m.group(1).replace('\\"', '"') if m else None
     st, rumpf = ruf("/ota", b"\xe9" * 64, ctype="application/octet-stream")

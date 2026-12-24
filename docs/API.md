@@ -1,29 +1,30 @@
-# HTTP-API
+# HTTP API
 
-Die Web-UI ist eine statische Seite; alle Daten laufen über diese JSON-API. Schreibende
-Endpunkte erwarten `application/x-www-form-urlencoded` und antworten mit
-`{"ok":true}` bzw. `{"ok":false,"error":"…"}`. Schreibzugriffe füllen intern nur Queues
-und werden im Hauptloop abgearbeitet (entkoppelt von der Hardware).
+[Deutsch](API.de.md)
 
-> **Keine Authentifizierung.** Das Gerät gehört in ein vertrauenswürdiges LAN — wer es erreicht,
-> kann es steuern und flashen. (Ein Passwort-Lockout wäre bei einem Gerät ohne USB-Rettung
-> selbst ein Risiko, daher bewusst nicht standardmäßig aktiv.)
+The web interface is a static page, all data goes through this JSON API. Writing endpoints expect
+`application/x-www-form-urlencoded` and answer with `{"ok":true}` or `{"ok":false,"error":"…"}`. Error texts are in
+English, the web interface translates them. Write requests only fill queues and are carried out in the main loop,
+separate from the network.
+
+> **No authentication.** The device belongs in a network you trust: whoever can reach it can control and flash it.
+> (A password lockout would be a risk of its own on a device without a way back over USB, so there is none by design.)
 
 ## GET
 
-| Pfad | Antwort |
+| Path | Answer |
 |---|---|
-| `/` | Web-UI (gzip, `text/html`) |
-| `/api/status` | kompletter Status als JSON (siehe unten) |
-| `/log.txt` | Log des aktuellen Boots (Text, chunked) |
-| `/prevlog.txt` | Log-Tail des vorherigen Boots |
+| `/` | web interface (gzip, `text/html`) |
+| `/api/status` | complete status as JSON (see below) |
+| `/log.txt` | log of the current start (text, chunked) |
+| `/prevlog.txt` | end of the log of the previous start |
 
-### `GET /api/status` (Auszug der Felder)
+### `GET /api/status` (excerpt)
 
 ```json
 {
   "rev": 3,
-  "fw_version": "5.2.0",
+  "fw_version": "5.6.0",
   "device": "ws-s3eth-1A2B3C",
   "ip": "10.0.0.42",
   "mqtt_connected": true,
@@ -50,46 +51,44 @@ und werden im Hauptloop abgearbeitet (entkoppelt von der Hardware).
 }
 ```
 
-- `fw_version` = laufende Firmware-Version (Semver, einzige Quelle im Code).
-- `core1_loops`/`net_loops` = Heartbeats der beiden Cores (Control-Loop bzw. Netz-Task) — beide müssen
-  steigen; `net_stack_hwm` = freier Netz-Task-Stack in Bytes (Liveness/Diagnose des Dual-Core-Betriebs).
-- `pwm` = roher 8-bit-Duty (0–255), `pct` = davon abgeleitete Prozent (0–100).
-- `present` = vollständig konfiguriert (Name + beide Pins). Unkonfigurierte, aber angelegte
-  Slots erscheinen mit `present:false` (zum Bearbeiten).
-- `hadisc` = Home-Assistant-Auto-Discovery (Standard aus).
-- `rev` = Revisionszähler, steigt bei **Strukturänderungen** (Lüfter angelegt, umbenannt,
-  gelöscht, Pins/Kalibrierung geändert) — nicht bei bloßen Drehzahländerungen. Clients
-  können damit erkennen, ob sie ihre Ansicht neu aufbauen müssen.
-- Das MQTT-**Passwort** wird nie ausgegeben.
-- `free_pwm`/`free_tach` = aktuell freie, geeignete GPIOs (für die Pin-Auswahl im UI).
+- `fw_version`: running firmware version (Semver, single source in the code).
+- `core1_loops` / `net_loops`: heartbeats of the two cores (control loop and network task). Both have to rise.
+  `net_stack_hwm` is the free stack of the network task in bytes.
+- `pwm`: raw 8-bit duty (0–255), `pct`: the percentage derived from it (0–100).
+- `present`: completely configured (name and both pins). Slots that exist but are not configured yet appear with
+  `present:false`, so they can be edited.
+- `hadisc`: Home Assistant discovery (off by default).
+- `rev`: revision counter, rises with **structural changes** (fan created, renamed, deleted, pins or calibration
+  changed), not when only the speed changes. Clients can use it to see whether they have to rebuild their view.
+- The MQTT **password** is never returned.
+- `free_pwm` / `free_tach`: suitable GPIOs that are currently free (for the pin selection).
 
 ## POST
 
-| Pfad | Felder | Wirkung |
+| Path | Fields | Effect |
 |---|---|---|
-| `/api/fan/set` | `idx`, `pct` (0–100) | Leistung setzen |
-| `/api/fan/save` | `idx`, `name`, `pwm`, `tach`, `inv` (0/1) | Lüfter ändern; **`idx=-1` legt einen neuen an** (belegt ersten freien Slot, `name`+Pins Pflicht) |
-| `/api/fan/delete` | `idx` | Lüfter löschen (jeder belegte Slot) |
-| `/api/calib` | `idx`, `cmin` (0–100), `cnote` | Kalibrierung speichern |
-| `/api/mqtt` | `enabled`, `host`, `port`, `user`, `pass`, `prefix` | MQTT-Konfig (leeres `pass` lässt das alte stehen) |
-| `/api/safemode/reset` | – | Crash-Streak/Safe-Mode zurücksetzen (wirkt nach Reboot) |
-| `/api/reboot` | – | Neustart (markiert ein PENDING-Image vorher gültig) |
-| `/ota` | Body = `.bin` (`application/octet-stream`) | Firmware-Update, danach Reboot |
+| `/api/fan/set` | `idx`, `pct` (0–100) | set the power |
+| `/api/fan/save` | `idx`, `name`, `pwm`, `tach`, `inv` (0/1) | change a fan; **`idx=-1` creates a new one** (uses the first free slot, `name` and pins are required) |
+| `/api/fan/delete` | `idx` | delete a fan (any used slot) |
+| `/api/calib` | `idx`, `cmin` (0–100), `cnote` | save the calibration |
+| `/api/mqtt` | `enabled`, `host`, `port`, `user`, `pass`, `prefix`, `hadisc` | MQTT settings, followed by a restart if something has changed. An empty `pass` keeps the old one; `hadisc=1` turns Home Assistant discovery on, without the field it is off |
+| `/api/safemode/reset` | – | reset crash counter and safe mode (takes effect after a restart) |
+| `/api/reboot` | – | restart (marks an image that is still being checked as valid first) |
+| `/ota` | body = `.bin` (`application/octet-stream`) | firmware update, followed by a restart |
 
-### Beispiele (curl)
+### Examples (curl)
 
 ```sh
-# Lüfter 0 auf 60 %
+# fan 0 to 60 %
 curl -X POST -d 'idx=0&pct=60' http://<ip>/api/fan/set
 
-# Status abfragen
+# read the status
 curl http://<ip>/api/status
 
-# Firmware flashen (siehe BUILD.md für das Anti-Brick-Verhalten)
-curl -X POST --data-binary @dist/fan_controller.ino.bin \
+# flash a firmware (see BUILD.md for the protection against bricking)
+curl -X POST --data-binary @fan-controller.bin \
   -H 'Content-Type: application/octet-stream' http://<ip>/ota
 ```
 
-Härtung: Header-Anzahl und Body-Größe sind begrenzt, jeder Nicht-OTA-Request hat ein
-10-s-Gesamtbudget (ein langsamer Client kann den Loop nicht blockieren), Antworten werden
-gechunkt gesendet.
+Hardening: the number of headers and the body size are limited, every request except the update has a total budget of
+10 s (a slow client cannot block the loop), and answers are sent in chunks.

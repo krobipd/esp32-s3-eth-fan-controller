@@ -25,7 +25,8 @@ MAX_FANS = 8            # MAX_FANS
 PWM_ALLOWED = [1, 2, 4, 5, 6, 7, 8, 15, 16, 17, 18, 21,
                33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 47, 48]
 TACH_ALLOWED = list(PWM_ALLOWED)
-FW_VERSION = "5.5.0"
+with open("fan_controller/fan_controller.ino", encoding="utf-8") as _f:   # eine Quelle fuer die Version
+    FW_VERSION = re.search(r'#define FW_VERSION "([0-9.]+)"', _f.read()).group(1)
 RESERVIERT = ("status", "sys", "info")   # fanNameValid()
 
 
@@ -218,7 +219,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self._json(413, {"ok": False, "error": "too large"})
             ZUSTAND["boot_count"] += 1
             return self._json(200, {"ok": True,
-                                    "message": "Firmware erfolgreich aktualisiert",
+                                    "message": "Firmware updated",
                                     "reboot": True, "reboot_in": 5})
 
         handler = {"/api/fan/set": self._fan_set, "/api/fan/save": self._fan_save,
@@ -300,7 +301,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if neu and (pwm == 255 or tach == 255):
             return self._err("pins required")
         if pwm != 255 and pwm == tach:
-            return self._err("pwm/tach pin gleich")
+            return self._err("pwm and tach pin are the same")
 
         fan.update(name=sauber, inv=inv, pwmPin=pwm, tachPin=tach,
                    present=pwm != 255 and tach != 255, validated=True)
@@ -338,7 +339,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def _mqtt_save(self, f):
         # §SEC-2/F4: Prefix ZUERST pruefen — vor jeder Mutation.
         if "prefix" in f and not mqtt_prefix_valid(f["prefix"]):
-            return self._err("prefix: nur A-Za-z0-9_- , 1..15 Zeichen")
+            return self._err("prefix: only A-Za-z0-9_- , 1..15 characters")
         m = ZUSTAND["mqtt"]
         m["enabled"] = f.get("enabled") == "1"
         m["hadisc"] = f.get("hadisc") == "1"

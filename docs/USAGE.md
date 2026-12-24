@@ -1,78 +1,74 @@
-# Bedienung & Konfiguration
+# Usage and configuration
 
-Nach dem ersten Boot holt sich das Gerät per DHCP eine IP (Ethernet, kein WLAN). Die
-IP steht im Serial-Log; alternativ im Router nachsehen (Hostname/MAC) oder per MQTT
-(`<prefix>/<deviceId>/info/status` wird „online", `…/info/ip` zeigt die aktuelle IP).
-Die laufende Firmware-Version steht oben in der Web-UI und unter `…/info/version`.
+[Deutsch](USAGE.de.md)
 
-Die Weboberfläche erreichst du unter **`http://<geräte-ip>/`**.
+After the first start the device gets an IP address by DHCP (Ethernet, no Wi-Fi). The address is shown in the serial
+log. You can also look it up in your router (host name or MAC address) or read it by MQTT
+(`<prefix>/<deviceId>/info/status` becomes "online", `…/info/ip` shows the current address). The running firmware
+version is shown at the top of the web interface and under `…/info/version`.
 
-## Die Weboberfläche
+Open the web interface at **`http://<device-ip>/`**. It is available in English and German: the language follows your
+browser, the button **DE** / **EN** at the top right switches it. The browser remembers your choice.
 
-Vier Tabs:
+## The web interface
+
+Four tabs:
 
 ### Dashboard
-Live-Übersicht aller konfigurierten Lüfter: Name, aktuelle Drehzahl (RPM), ein
-Schieberegler für die Leistung (0–100 %) und eine Status-LED. Der Regler wirkt sofort
-(entprellt). Status-Anzeige: ETH / MQTT / WDT (Watchdog) und ein Safe-Mode-Banner, falls
-aktiv.
+Live overview of all configured fans: name, current speed (RPM), a slider for the power (0–100 %) and a status light.
+The slider takes effect immediately. Status display: ETH, MQTT, WDT (watchdog) and a safe mode banner if it is active.
 
 ### System
-Gesundheit des Geräts für den Dauerbetrieb: freier/kleinster Heap und größter
-zusammenhängender Block (Fragmentierung), Uptime, Boot-Zähler, letzter Reset-Grund,
-Crash-Streak, Watchdog- und OTA-Status. Dazu ein Log-Viewer (aktueller + vorheriger
-Boot) und Buttons für Reboot und Safe-Mode-Reset.
+Health of the device in continuous operation: lowest free memory and largest free block (fragmentation), uptime, starts,
+last reset reason, crashes in a row, watchdog and OTA status. Also the log (current and previous start) and buttons to
+reboot and, in safe mode, to reset it.
 
-### Einstellungen
-- **Lüfter** anlegen / bearbeiten / löschen. Pro Lüfter: Name, PWM-Pin, Tacho-Pin,
-  „PWM invertieren". Belegte/ungeeignete Pins werden ausgeblendet.
-- **Kalibrierung**: Mindest-Start in % (manche Lüfter laufen erst ab z. B. 20 % an) und
-  eine Notiz.
-- **MQTT**: aktiv, Host, Port, User, Passwort, Prefix.
+### Settings
+- **Fans**: create, edit, delete. Per fan: name, PWM pin, tach pin, "Invert PWM". Pins that are in use or not suitable
+  are hidden.
+- **Calibration**: minimum start in % (some fans only start at 20 %, for example) and a note.
+- **MQTT**: enabled, host, port, user, password, prefix.
 
 ### Firmware
-OTA-Upload mit Fortschrittsanzeige und Reboot-Überwachung. Zeigt den Validierungs-Status
-(`PENDING_VERIFY` während des 90-s-Health-Windows, danach „validiert").
+Update upload with progress and monitoring of the restart. Shows the state of the check ("being checked" during the
+first 90 s, then "confirmed").
 
-## Einen Lüfter einrichten (Schritt für Schritt)
+## Setting up a fan (step by step)
 
-1. **Einstellungen → „+ Neuer Lüfter"** — legt einen leeren Slot an, der Editor öffnet sich.
-2. **Name** vergeben (Kleinbuchstaben/Ziffern/`_`/`-`, max. 19 Zeichen; reserviert: `status`, `sys`).
-   Der Name bildet das MQTT-Topic.
-3. **PWM-Pin** und **Tacho-Pin** aus der Liste wählen (welche GPIOs erlaubt sind →
-   [HARDWARE.md](HARDWARE.md), wie verdrahten → [WIRING.md](WIRING.md)).
-4. **Speichern.** Der Lüfter erscheint im Dashboard.
-5. Optional **Kalibrierung**: am Live-Regler austesten, ab welcher % der Lüfter zuverlässig
-   anläuft, und diesen Wert als „Mindest-Start" eintragen.
+1. **Settings → "+ New fan"** creates an empty slot and opens the editor.
+2. Enter a **name** (lower case letters, digits, `_`, `-`, up to 19 characters; reserved: `status`, `sys`, `info`). The
+   name is part of the MQTT topic.
+3. Choose the **PWM pin** and the **tach pin** from the list (allowed GPIOs: [HARDWARE.md](HARDWARE.md), wiring:
+   [WIRING.md](WIRING.md)).
+4. **Save.** The fan appears on the dashboard.
+5. Optional **calibration**: use the slider to find the percentage at which the fan starts reliably, and enter it as
+   "Minimum start".
 
-Hinweise:
-- **Invertieren** nur, wenn dein PWM-Pegel invertiert ist (z. B. über einen
-  Pegelwandler-Transistor) — sonst läuft der Lüfter „andersherum" (100 % = Stopp).
-- Drehzahl wird mit **2 Pulsen/Umdrehung** gerechnet (Standard bei PC-Lüftern). Zeigt ein
-  Lüfter trotz Drehung keine RPM, stimmt meist die Tacho-Verdrahtung/der Pull-up nicht
-  (→ WIRING.md).
+Notes:
+- **Invert** only if your PWM signal is inverted (for example by a level shifter with a transistor). Otherwise the fan
+  runs the wrong way round (100 % = stop).
+- The speed is calculated with **2 pulses per turn** (standard for PC fans). If a fan turns but shows no RPM, the tach
+  wiring or the pull-up is usually the reason (see WIRING.md).
 
-## Robustheit im Dauerbetrieb (was das Gerät selbst tut)
+## Robustness (what the device does by itself)
 
-- **Watchdog** (8 s): hängt der Controller, gibt es einen automatischen Reboot.
-- **Safe-Mode**: nach 3 Crash-Boots in Folge laufen alle Lüfter auf festen **70 %**
-  Failsafe, MQTT wird abgeschaltet, Web-UI/OTA bleiben für die Rettung erreichbar. Ein
-  Banner weist darauf hin; „Safe-Mode-Reset" im System-Tab hebt ihn (nach Reboot) auf.
-- **Duty-Wiederherstellung**: die zuletzt gesetzten Leistungen werden gespeichert und
-  nach einem Reboot **vor** der Netz-Initialisierung wieder angelegt — die Lüfter drehen
-  also sofort wieder, auch wenn das Netz noch fehlt.
-- **Storm-Shield**: unplausibel viele Tacho-Pulse (Störung) pausieren die Messung
-  kurzzeitig statt das Gerät zu belasten.
+- **Watchdog** (8 s): if the controller hangs, it restarts by itself.
+- **Safe mode**: after 3 crashes in a row all fans run at a fixed **70 %**, MQTT is turned off, the web interface and
+  updates stay reachable for the rescue. A banner points it out; "Reset safe mode" in the System tab clears it (after a
+  restart).
+- **Restoring the power**: the last values are saved and applied after a restart **before** the network starts. The fans
+  turn again right away, even without a network.
+- **Storm shield**: an implausible number of tach pulses (interference) pauses the measurement for a short time instead
+  of loading the device.
 
-## Status-Codes (Fault) der Lüfter
+## Status codes (fault) of the fans
 
-| Code | Bedeutung |
+| Code | Meaning |
 |---|---|
 | 0 | OK |
-| 1 | Pin nicht erlaubt |
-| 2 | Pin nicht interrupt-fähig (Tacho) |
-| 3 | Lüfter dreht (Duty > 0), aber keine Tacho-Pulse → Verdrahtung prüfen |
-| 4 | Puls-Sturm (Störung) → Messung pausiert, Cooldown |
+| 1 | pin not allowed |
+| 2 | pin cannot trigger interrupts (tach) |
+| 3 | fan should turn (duty > 0) but there are no tach pulses → check the wiring |
+| 4 | pulse storm (interference) → measurement paused, cooldown |
 
-Siehe auch: [MQTT.md](MQTT.md) für die Anbindung an ioBroker/Home-Automation,
-[API.md](API.md) für die HTTP-Schnittstelle.
+See also [MQTT.md](MQTT.md) for ioBroker and home automation, and [API.md](API.md) for the HTTP interface.
