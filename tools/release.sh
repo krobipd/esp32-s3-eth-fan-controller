@@ -11,7 +11,7 @@
 #
 # version = Semver x.y.z (FW_VERSION im .ino ist die EINZIGE Versionsquelle).
 # Der Text für Commit, PR und Release ist der Abschnitt "## x.y.z" aus CHANGELOG.md (englisch). Fehlt er, bricht das Skript ab.
-# Env:  COMMIT_FOOTER (letzter Absatz der Commit-Nachricht, optional) · FANCTL_DEVICE (OTA-Ziel, default fan-controller.local; fürs Flashen besser die IP setzen) · ARDUINO_CLI (Pfad zur arduino-cli).
+# Env:  COMMIT_FOOTER / PR_FOOTER (letzter Absatz von Commit bzw. PR-Text, optional) · FANCTL_DEVICE (OTA-Ziel, default fan-controller.local; fürs Flashen besser die IP setzen) · ARDUINO_CLI (Pfad zur arduino-cli).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -61,7 +61,7 @@ do_prep() {
   git status --short
   git commit -m "v$ver" -m "$text" ${COMMIT_FOOTER:+-m "$COMMIT_FOOTER"}
   git push -u origin "$br"
-  gh pr create --base main --title "v$ver" --body "$text"
+  gh pr create --base main --title "v$ver" --body "$text${PR_FOOTER:+$'\n\n'$PR_FOOTER}"
   echo
   echo ">> PREP fertig. PR ist offen (Branch '$br'). Nächstes: CI grün abwarten + PR prüfen,"
   echo ">> dann:  bash tools/release.sh publish $ver"
