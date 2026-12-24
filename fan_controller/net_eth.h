@@ -35,11 +35,11 @@ static volatile bool g_ethHasIp  = false;
 static void onEthEvent(arduino_event_id_t event, arduino_event_info_t info) {
   (void)info;
   switch (event) {
-    case ARDUINO_EVENT_ETH_START:        NETLOGI("ETH", "Treiber gestartet"); break;
-    case ARDUINO_EVENT_ETH_CONNECTED:    g_ethLinkUp = true;  NETLOGI("ETH", "Verbindung steht"); break;
-    case ARDUINO_EVENT_ETH_GOT_IP:       g_ethHasIp = true;   NETLOGI("ETH", "IP-Adresse bezogen"); break;
-    case ARDUINO_EVENT_ETH_LOST_IP:      g_ethHasIp = false;  NETLOGW("ETH", "IP-Adresse verloren"); break;
-    case ARDUINO_EVENT_ETH_DISCONNECTED: g_ethLinkUp = false; g_ethHasIp = false; NETLOGW("ETH", "Verbindung weg"); break;
+    case ARDUINO_EVENT_ETH_START:        NETLOGI("ETH", "Driver started"); break;
+    case ARDUINO_EVENT_ETH_CONNECTED:    g_ethLinkUp = true;  NETLOGI("ETH", "Link up"); break;
+    case ARDUINO_EVENT_ETH_GOT_IP:       g_ethHasIp = true;   NETLOGI("ETH", "IP address received"); break;
+    case ARDUINO_EVENT_ETH_LOST_IP:      g_ethHasIp = false;  NETLOGW("ETH", "IP address lost"); break;
+    case ARDUINO_EVENT_ETH_DISCONNECTED: g_ethLinkUp = false; g_ethHasIp = false; NETLOGW("ETH", "Link down"); break;
     default: break;
   }
 }
@@ -65,7 +65,7 @@ static void ethStartMdns() {
     MDNS.addService("http", "tcp", 80);
     NETLOGI("MDNS", ETH_HOSTNAME ".local");
   } else {
-    NETLOGW("MDNS", "Start fehlgeschlagen");
+    NETLOGW("MDNS", "Start failed");
   }
 }
 

@@ -1,43 +1,43 @@
-# Hardware & Build-Settings
+# Hardware and build settings
 
-Board: **Waveshare ESP32-S3-ETH** (ESP32-S3R8 · 16 MB Flash W25Q128 · 8 MB OPI-PSRAM ·
-W5500-Ethernet über SPI · PoE-Header).
-Produktseite: <https://www.waveshare.com/esp32-s3-eth.htm>
+[Deutsch](HARDWARE.de.md)
 
-## Arduino-IDE-Einstellungen (Tools-Menü)
+Board: **Waveshare ESP32-S3-ETH** (ESP32-S3R8, 16 MB flash W25Q128, 8 MB OPI PSRAM, W5500 Ethernet over SPI, PoE
+header). Product page: <https://www.waveshare.com/esp32-s3-eth.htm>
 
-| Einstellung | Wert | Hinweis |
+## Arduino IDE settings (Tools menu)
+
+| Setting | Value | Note |
 |---|---|---|
-| Board | **ESP32S3 Dev Module** | ESP32 Arduino Core 3.3.x |
-| USB CDC On Boot | **Enabled** | Pflicht (Serial-Log über USB-CDC) |
-| **PSRAM** | **Disabled** | ⚠️ **Kritisch** — siehe unten |
-| Flash Size | 16MB (128Mb) | entspricht dem W25Q128 |
-| Flash Mode | QIO | für OTA-Images faktisch egal (siehe unten) |
-| Partition Scheme | OTA-fähig (zwei App-Slots) | Default lässt `app0`/`app1` zu; Image (~0,48 MB) passt locker |
-| Upload | **per Netzwerk-OTA** | das Gerät hängt headless am LAN, kein USB |
+| Board | **ESP32S3 Dev Module** | ESP32 Arduino core 3.3.x |
+| USB CDC On Boot | **Enabled** | required (serial log over USB CDC) |
+| **PSRAM** | **Disabled** | ⚠️ **critical**, see below |
+| Flash Size | 16MB (128Mb) | matches the W25Q128 |
+| Flash Mode | QIO | makes no practical difference for OTA images |
+| Partition Scheme | with OTA support (two app slots) | the default has `app0`/`app1`; the image (about 0.93 MB) uses roughly 70 % of a slot |
+| Upload | **over the network** | the device runs headless in the network, without USB |
 
-### Build per `arduino-cli`
+### Building with `arduino-cli`
+
 ```sh
-# 1) UI-Asset erzeugen (ui/index.html -> fan_controller/ui_asset.h)
+# 1) create the web interface asset (ui/index.html -> fan_controller/ui_asset.h)
 tools/build_ui.sh
 
-# 2) Firmware kompilieren
+# 2) compile the firmware
 arduino-cli compile --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc \
   --output-dir dist fan_controller
 # -> dist/fan_controller.ino.bin
 ```
 
-## ⚠️ Warum PSRAM = Disabled (Pflicht)
+## ⚠️ Why PSRAM has to be disabled
 
-Der Octal-PSRAM des ESP32-S3R8 belegt den MSPI-Bus auf **GPIO 33–37**. Genau diese Pins
-werden hier als **Tacho-Eingänge** genutzt. Mit `PSRAM=opi` wären 3 der 4 Drehzahl-
-Signale tot. Das Board hat den PSRAM zwar bestückt, aber seine Pins sind durch die
-Lüfter-Verkabelung belegt → **PSRAM bleibt dauerhaft aus.** Die 512 KB internes SRAM
-genügen dem Controller mit großem Abstand.
+The octal PSRAM of the ESP32-S3R8 uses the MSPI bus on **GPIO 33–37**. These pins are available as **tach inputs**
+here. With `PSRAM=opi`, speed signals connected to them stop working. The board does have PSRAM, but its pins are
+needed for the fans, so **PSRAM stays off.** The 512 KB of internal SRAM are more than enough for the controller.
 
-## Pinbelegung
+## Pins
 
-**W5500 (SPI, fest verdrahtet):**
+**W5500 (SPI, fixed wiring):**
 
 | Signal | GPIO |
 |---|---|
@@ -46,40 +46,38 @@ genügen dem Controller mit großem Abstand.
 | SCLK | 13 |
 | CS | 14 |
 | RST | 9 |
-| INT | 10 (vom Ethernet-Treiber genutzt, geblockt) |
+| INT | 10 (used by the Ethernet driver, blocked) |
 
-SPI-Takt: 20 MHz (innerhalb des stabilen W5500-Bereichs bei fester Verdrahtung).
+SPI clock: 20 MHz (within the stable range of the W5500 with fixed wiring).
 
-**Für Lüfter erlaubte GPIOs (PWM & Tacho):**
+**GPIOs allowed for fans (PWM and tach):**
 `1, 2, 4, 5, 6, 7, 8, 15, 16, 17, 18, 21, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 47, 48`
 
-**Geblockt (nicht für Lüfter):** W5500 9–14 · USB-CDC 19/20 · UART0 43/44 ·
-Strapping/Boot 0/3/45/46 · intern (Flash/PSRAM-Bus) 33–37 nur bei `PSRAM=disabled` frei.
+**Blocked (not for fans):** W5500 9–14, USB CDC 19/20, UART0 43/44, strapping and boot 0/3/45/46. GPIO 33–37 (flash and
+PSRAM bus) are only free with `PSRAM=disabled`.
 
-> Gotcha: GPIO 4/5/6/7 sind die SD-Karten-Pins — unproblematisch, solange keine SD genutzt wird.
+> GPIO 4/5/6/7 are the pins of the SD card slot. They are fine as long as no SD card is used.
 
-## Peripherie-Grenzen (ESP32-S3)
+## Limits of the peripherals (ESP32-S3)
 
-- **LEDC (PWM):** 8 Kanäle → exakt 8 Lüfter möglich. PWM 25 kHz / 8-bit.
-- **PCNT (Hardware-Pulszähler):** 4 Units → die ersten 4 Lüfter werden HW-gezählt,
-  der Rest per ISR (mit Glitch-Filter). Tacho: 2 Pulse/Umdrehung.
-- 2 CPU-Cores: Netz/HTTP/MQTT laufen auf Core 0, der Steuer-/Mess-Loop (RPM/PWM/Persistenz)
-  auf Core 1 (Dual-Core-Split mit FreeRTOS-Queues + Mutex).
+- **LEDC (PWM):** 8 channels, so exactly 8 fans. PWM 25 kHz, 8 bit.
+- **PCNT (hardware pulse counter):** 4 units. The first 4 fans are counted in hardware, the others by interrupt (with a
+  glitch filter). Tach: 2 pulses per turn.
+- 2 CPU cores: network, HTTP and MQTT run on core 0, control and measurement (speed, PWM, saving) on core 1, connected
+  by FreeRTOS queues and a mutex.
 
 ## Libraries
 
-nativer `ETH.h` (W5500 via esp-netif/lwIP) · `ESP32MQTTClient` / esp-mqtt (thread-safe, eigener Task) ·
-`Update` (OTA) · `Preferences` (NVS) · `SPI` + ESP-IDF (`driver/pcnt`, `esp_ota_ops`, `esp_task_wdt`).
+Native `ETH.h` (W5500 via esp-netif and lwIP), `ESP32MQTTClient` / esp-mqtt (thread-safe, own task), `Update` (OTA),
+`Preferences` (NVS), `SPI` and ESP-IDF (`driver/pcnt`, `esp_ota_ops`, `esp_task_wdt`).
 
-## OTA & Anti-Brick (Kurzfassung)
+## Updates and protection against bricking (short version)
 
-Das Gerät ist nur per Netzwerk erreichbar (kein USB) → **Bricking ist inakzeptabel.**
-Schutzmechanik:
+The device can only be reached over the network (no USB), so **bricking it is not acceptable.** How it is protected:
 
-- OTA schreibt nur in die inaktive App-Partition; Bootloader/Partitionstabelle bleiben unangetastet.
-- Frisch geflashte Images booten in `PENDING_VERIFY` und müssen ein **90-s-Health-Window**
-  überleben, sonst rollt der Bootloader automatisch auf die letzte gute Firmware zurück
-  (`verifyRollbackLater()` + `commitIfPending()`).
-- **Watchdog aktiv** (8 s, Panic → Reboot); kein Code-Pfad blockiert länger.
-- Ein *bewusster* Reboot/zweites OTA aus dem laufenden Image markiert es vor dem Neustart
-  als gültig (`commitIfPending`) — ein Reboot im 90-s-Fenster rollt also nicht versehentlich zurück.
+- An update only writes to the inactive app partition. Bootloader and partition table are never touched.
+- A freshly flashed image starts in `PENDING_VERIFY` and has to survive a **90 s health window**. Otherwise the
+  bootloader goes back to the last good firmware by itself (`verifyRollbackLater()` and `commitIfPending()`).
+- **Watchdog active** (8 s, panic → restart). No code path blocks for longer.
+- An *intended* restart or a second update from the running image marks it as valid first (`commitIfPending`), so a
+  restart within the 90 s does not roll back by accident.

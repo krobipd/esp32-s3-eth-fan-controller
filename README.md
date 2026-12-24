@@ -6,7 +6,7 @@
 
 **Controls up to 8 PWM fans over the network: speed feedback, web interface, MQTT, built for continuous operation**
 
-**Release:** [![Release](https://img.shields.io/github/v/release/krobipd/esp32-s3-eth-fan-controller?sort=semver&label=Release&color=2ea44f)](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases/latest) [![Downloads](https://img.shields.io/github/downloads/krobipd/esp32-s3-eth-fan-controller/fan_controller.ino.bin?label=Downloads&displayAssetName=false&color=2ea44f)](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases)
+**Release:** [![Release](https://img.shields.io/github/v/release/krobipd/esp32-s3-eth-fan-controller?sort=semver&label=Release&color=2ea44f)](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases/latest) [![Downloads](https://img.shields.io/github/downloads/krobipd/esp32-s3-eth-fan-controller/fan-controller.bin?label=Downloads&displayAssetName=false&color=2ea44f)](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases)
 
 **Build:** [![Build](https://github.com/krobipd/esp32-s3-eth-fan-controller/actions/workflows/build.yml/badge.svg)](https://github.com/krobipd/esp32-s3-eth-fan-controller/actions/workflows/build.yml) ![ESP32-S3](https://img.shields.io/badge/ESP32--S3-W5500%20%2F%20PoE-E7352C?logo=espressif&logoColor=white) ![Arduino](https://img.shields.io/badge/Arduino-Core%203.3.8-00979D?logo=arduino&logoColor=white) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -27,7 +27,7 @@ UPS or switches, while your home automation decides how fast the fans run. No Wi
 ## Features
 
 - **Web interface** with live speed, sliders, fan setup and calibration, MQTT settings, updates and logs. Light and dark
-  theme. The interface is in German.
+  theme, English and German.
 - **MQTT** with a simple topic layout, retained values and online status.
 - **Home Assistant** discovery built in (optional): each fan appears by itself with target value and speed.
   **ioBroker** picks up the topics through its MQTT adapter, any other MQTT system works too.
@@ -52,7 +52,7 @@ UPS or switches, while your home automation decides how fast the fans run. No Wi
 
 1. **Wire the fans** to allowed pins: [WIRING.md](docs/WIRING.md).
 2. **Install the firmware.** A new board needs it once over USB, built with **PSRAM disabled** and a partition scheme
-   with two app slots: [BUILD.md](docs/BUILD.md). After that, download `fan_controller.ino.bin` from the
+   with two app slots: [BUILD.md](docs/BUILD.md). After that, download `fan-controller.bin` from the
    [latest release](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases/latest) and upload it in the web
    interface under **Firmware**.
 3. **Set up the fans** at `http://<device-ip>/`: name, pins and, if needed, the minimum start value:
@@ -78,8 +78,6 @@ Do not cut the power during the first 90 seconds after an update, the device is 
 Example: `esp/ws-s3eth-1A2B3C/fan-a/set` = `60`.
 
 ## Documentation
-
-The detailed documentation is in German.
 
 | | |
 |---|---|
@@ -108,7 +106,7 @@ python3 tools/mock_api.py      # web interface without a device: http://127.0.0.
 | `tests/host` | tests of the logic |
 | `tools` | build, test and release scripts, device mock |
 
-Code comments and log files are in German.
+Code comments are in German.
 
 ## Changelog
 

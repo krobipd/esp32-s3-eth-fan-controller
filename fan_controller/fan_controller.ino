@@ -55,7 +55,7 @@ static const uint32_t OTA_HEALTH_MS = 90000;
 // ==== Limits & Timing ====
 // ==== Version (Semver, EINZIGE Quelle der Wahrheit) ====
 // Bumpen + git-Tag vX.Y.Z müssen zusammenpassen. MAJOR=Architektur/Breaking, MINOR=Feature, PATCH=Fix.
-#define FW_VERSION "5.5.0"
+#define FW_VERSION "5.6.0"
 
 static const uint8_t  MAX_FANS              = 8;
 // §4.7: Arduino-loopTask laeuft auf Core 1 = Control-Core. ISR-/PCNT-/LEDC-Registrierung MUSS
@@ -151,7 +151,7 @@ static uint8_t  g_crashStreak = 0;
 // Drehzahlen und Log-Tail gingen still verloren. Ein Helfer statt 15 Einzelpruefungen.
 static bool nvsOpen(Preferences &p, const char *ns, bool readOnly) {
   if (p.begin(ns, readOnly)) return true;
-  LOGW("NVS", String("Namespace '") + ns + "' laesst sich nicht oeffnen");
+  LOGW("NVS", String("Namespace '") + ns + "' cannot be opened");
   return false;
 }
 
@@ -178,7 +178,7 @@ static void bootTrackInit() {
     // Ohne NVS kein Crash-Streak — lieber ohne Safe-Mode weiterlaufen als gar nicht booten.
     g_resetReasonStr = resetReasonStr(rr0);
     g_bootCount = 1; g_crashStreak = 0; g_crashLoopDetected = false;
-    LOGW("BOOT", String("Reset: ") + g_resetReasonStr + " | NVS nicht verfuegbar, kein Crash-Tracking");
+    LOGW("BOOT", String("Reset: ") + g_resetReasonStr + " | NVS not available, no crash tracking");
     return;
   }
   uint32_t prevBoots = p.getUInt("boots", 0);
@@ -356,7 +356,7 @@ static void pendingCleanupQueue(const char *sanitizedName) {
   fansLock();
   bool ok = pendingCleanupAdd(g_pendingCleanup, sanitizedName);
   fansUnlock();
-  if (!ok) LOGW("MQTT", "Aufraeum-Liste voll — Topic bleibt verwaist");
+  if (!ok) LOGW("MQTT", "Cleanup list full, topic stays orphaned");
 }
 
 // ==== Netz/MQTT-Objekte (nativer ETH.h-Stack) ====
@@ -398,7 +398,7 @@ static void safetyZeroPins() {
     uint8_t p = PWM_ALLOWED[k];
     if (!isPinBlocked(p)) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
   }
-  LOGI("SAFETY", "Alle PWM-Pins auf LOW");
+  LOGI("SAFETY", "All PWM pins set to LOW");
 }
 
 // ==== Device-ID & MAC ====
@@ -428,7 +428,7 @@ static void disableRadios() {
     (void)esp_bt_controller_deinit();
   }
 #endif
-  LOGI("RADIO", "WLAN und Bluetooth abgeschaltet");
+  LOGI("RADIO", "Wi-Fi and Bluetooth turned off");
 }
 
 // ==== W5500 Reset ====
@@ -470,14 +470,14 @@ static void stateFlushIfNeeded(uint32_t now) {
   }
   p.end();
   g_lastStateWriteMs = now;
-  if (wrote) LOGI("STATE", "Drehzahl-Sollwerte gesichert");
+  if (wrote) LOGI("STATE", "Fan target values saved");
 }
 
 // ==== Config laden ====
 static void loadConfigFans() {
   for (uint8_t i = 0; i < MAX_FANS; i++) fanInitDefaults(i);   // §F4: Defaults immer setzen
   Preferences p;
-  if (!nvsOpen(p, "fans", true)) { LOGW("PREFS", "Luefter-Konfiguration nicht lesbar"); return; }
+  if (!nvsOpen(p, "fans", true)) { LOGW("PREFS", "Fan configuration not readable"); return; }
   for (uint8_t i = 0; i < MAX_FANS; i++) {
     // Schluessel per snprintf statt String-Konkatenation: spart 6 Heap-Allokationen je
     // Luefter beim Boot, genau dann, wenn der Heap noch unfragmentiert bleiben soll.
@@ -498,11 +498,11 @@ static void loadConfigFans() {
     fans[i].duty = 0;
   }
   p.end();
-  LOGI("PREFS", "Luefter-Konfiguration geladen");
+  LOGI("PREFS", "Fan configuration loaded");
 }
 static void loadMQTTConfig() {
   Preferences p;
-  if (!nvsOpen(p, "mqtt", true)) { LOGW("PREFS", "MQTT-Konfiguration nicht lesbar"); return; }
+  if (!nvsOpen(p, "mqtt", true)) { LOGW("PREFS", "MQTT configuration not readable"); return; }
   if (p.isKey("enabled")) {
     mqttConfig.enabled = p.getBool("enabled", false);
     p.getString("host",   mqttConfig.host,   sizeof(mqttConfig.host));
@@ -604,7 +604,7 @@ static bool enablePcntForFan(uint8_t idx, pcnt_unit_t unit) {
   cfg.counter_l_lim  = -32768;
 
   if (pcnt_unit_config(&cfg) != ESP_OK) {
-    LOGW("PCNT", String("Zaehler-Konfiguration fehlgeschlagen, Luefter ") + idx);
+    LOGW("PCNT", String("Counter setup failed, fan ") + idx);
     return false;
   }
   pcnt_set_filter_value(cfg.unit, PCNT_FILTER_CYCLES);
@@ -620,13 +620,13 @@ static bool enablePcntForFan(uint8_t idx, pcnt_unit_t unit) {
 }
 
 static void enableIsrForFan(uint8_t idx) {
-  if (xPortGetCoreID() != CONTROL_CORE) LOGE("AFFIN", String("ISR-Setup auf Core ") + xPortGetCoreID() + " (erwartet " + CONTROL_CORE + ")");  // §4.7
+  if (xPortGetCoreID() != CONTROL_CORE) LOGE("AFFIN", String("ISR setup on core ") + xPortGetCoreID() + " (expected " + CONTROL_CORE + ")");  // §4.7
   Fan &f = fans[idx];
   if (canAttachInterruptPin(f.tachPin)) {
     attachInterrupt(digitalPinToInterrupt(f.tachPin), tachISRs[idx], FALLING);
-    LOGI("ISR", String("Tacho-Interrupt aktiv, Luefter ") + idx + " GPIO " + (int)f.tachPin);
+    LOGI("ISR", String("Tach interrupt active, fan ") + idx + " GPIO " + (int)f.tachPin);
   } else {
-    LOGW("ISR", String("kein Interrupt moeglich, Luefter ") + idx + " GPIO " + (int)f.tachPin);
+    LOGW("ISR", String("no interrupt possible, fan ") + idx + " GPIO " + (int)f.tachPin);
   }
 }
 
@@ -642,7 +642,7 @@ static uint32_t pcntReadDeltaAndClear(uint8_t idx) {
 
 // ==== Deterministische PCNT-Zuweisung ====
 static void rebuildPcntMap() {
-  if (xPortGetCoreID() != CONTROL_CORE) LOGE("AFFIN", String("PCNT-Setup auf Core ") + xPortGetCoreID() + " (erwartet " + CONTROL_CORE + ")");  // §4.7
+  if (xPortGetCoreID() != CONTROL_CORE) LOGE("AFFIN", String("PCNT setup on core ") + xPortGetCoreID() + " (expected " + CONTROL_CORE + ")");  // §4.7
   for (uint8_t i = 0; i < MAX_FANS; i++) {
     if (!fanPresentIdx(i)) continue;
     fans[i].measureSuspended = true;
@@ -684,7 +684,7 @@ static inline void stormTrip(uint8_t i) {
   f.rpmRawA = f.rpmRawB = f.rpmRawC = 0;
   f.rpmEma  = 0;
   f.rpmShown = 0;
-  LOGW("STORM", String("Impulsflut an Luefter ") + i + " — Messung pausiert");
+  LOGW("STORM", String("Pulse storm on fan ") + i + ", measurement paused");
 }
 static inline void stormTryRecover(uint8_t i) {
   Fan &f = fans[i];
@@ -697,7 +697,7 @@ static inline void stormTryRecover(uint8_t i) {
   rebuildPcntMap();
   f.measureSuspended = false;
   fanMarkFault(i, FF_OK);
-  LOGI("STORM", String("Luefter ") + i + " misst wieder");
+  LOGI("STORM", String("Fan ") + i + " is measuring again");
 }
 
 // ==== Deferred Apply ====
@@ -725,10 +725,10 @@ static bool applyQueue(uint8_t idx, const ApplyJob &src) {
   if (idx >= MAX_FANS || !g_applyQ) return false;
   ApplyJob j = src; j.idx = idx; j.active = true;
   if (xQueueSend(g_applyQ, &j, 0) != pdTRUE) {
-    LOGW("APPLY", String("Auftrags-Puffer voll — Aenderung an Luefter ") + idx + " verworfen");
+    LOGW("APPLY", String("Queue full, change to fan ") + idx + " dropped");
     return false;
   }
-  LOGI("APPLY", String("eingereiht idx=") + idx + " del=" + (src.deleteFan ? "1" : "0") +
+  LOGI("APPLY", String("queued idx=") + idx + " del=" + (src.deleteFan ? "1" : "0") +
        " pins=" + (src.pinsChanged ? "1" : "0") + " name=" + (src.nameChanged ? "1" : "0"));
   return true;
 }
@@ -804,12 +804,12 @@ static void telemDrain() {
 static void mqttApplySet(uint8_t idx, const std::string &payload) {
   bool hasDigit = false;
   for (char c : payload) if (c >= '0' && c <= '9') { hasDigit = true; break; }
-  if (!hasDigit) { LOGW("MQTT", "Sollwert ohne Zahl — ignoriert"); return; }
+  if (!hasDigit) { LOGW("MQTT", "Target value without a number, ignored"); return; }
   int pct = constrain(atoi(payload.c_str()), 0, 100);
   if (idx < MAX_FANS && fanPresentIdx(idx)) {
     dutyEnqueue(idx, dutyFromPct((uint8_t)pct));   // Cross-Task -> Duty-Queue
     char nm[20]; fanNameSnapshot(idx, nm, sizeof(nm));   // §C1
-    LOGI("MQTT", String("Sollwert ") + nm + " -> " + pct + "%");
+    LOGI("MQTT", String("set ") + nm + " -> " + pct + "%");
   }
 }
 
@@ -892,7 +892,7 @@ void onMqttConnect(esp_mqtt_client_handle_t client) {
     mqttPublishSpeed(i);
     if (mqttConfig.haDisc) haDiscoveryFan(i, true);   // §5.5: NUR bei HA an publishen — sonst homeassistant/ NIE anfassen
   }
-  LOGI("MQTT", "verbunden");
+  LOGI("MQTT", "connected");
 }
 
 // Event-Trampolin für esp-mqtt (IDF 5.x), von loopStart() registriert.
@@ -943,7 +943,7 @@ static void applyDo(ApplyJob &j) {
       // §A1: MQTT-Cleanup an den Netz-Task (Core 0) marshallen statt hier (Core 1) direkt zu senden.
       MqttOpJob op{}; op.kind = MQOP_CLEANUP;   // [D3] idx ist bei CLEANUP bedeutungslos
       safeStrcpy(op.name, sizeof(op.name), sanitizeName(String(f.name)));
-      if (!mqttOpPost(op)) LOGW("MQTT", "MQTT-Auftragspuffer voll — Topic bleibt verwaist");
+      if (!mqttOpPost(op)) LOGW("MQTT", "MQTT queue full, topic stays orphaned");
     }
 
     clearFanNVS(idx);
@@ -962,7 +962,7 @@ static void applyDo(ApplyJob &j) {
 
     rebuildPcntMap();
     g_stateRev.fetch_add(1);
-    LOGI("APPLY", String("Luefter ") + idx + " geloescht");
+    LOGI("APPLY", String("Fan ") + idx + " deleted");
     return;
   }
 
@@ -971,12 +971,12 @@ static void applyDo(ApplyJob &j) {
     if (f.name[0]) {  // §A1: alten Topic raeumen (vor dem Ueberschreiben) — als CLEANUP-Job an Core 0
       MqttOpJob op{}; op.kind = MQOP_CLEANUP;   // [D3] idx ist bei CLEANUP bedeutungslos
       safeStrcpy(op.name, sizeof(op.name), sanitizeName(String(f.name)));
-      if (!mqttOpPost(op)) LOGW("MQTT", "MQTT-Auftragspuffer voll (Umbenennen, Aufraeumen)");
+      if (!mqttOpPost(op)) LOGW("MQTT", "MQTT queue full (rename, cleanup)");
     }
     fansLock(); safeStrcpy(f.name, sizeof(f.name), String(j.name)); fansUnlock();   // §19
     // §A1: RESYNC NACH dem CLEANUP (FIFO erhaelt die Reihenfolge) -> Core 0 subscribed/publisht den NEUEN Namen
     MqttOpJob rs{}; rs.kind = MQOP_RESYNC; rs.idx = idx;
-    if (!mqttOpPost(rs)) LOGW("MQTT", "MQTT-Auftragspuffer voll (Umbenennen, Neuanmeldung)");
+    if (!mqttOpPost(rs)) LOGW("MQTT", "MQTT queue full (rename, subscribe)");
     Preferences p;
     if (nvsOpen(p, "fans", false)) {
       char k[16]; snprintf(k, sizeof(k), "f%u_name", (unsigned)idx);
@@ -1051,7 +1051,7 @@ static void applyDo(ApplyJob &j) {
     g_stateRev.fetch_add(1);
   }
 
-  LOGI("APPLY", String("Aenderung an Luefter ") + idx + " ausgefuehrt");
+  LOGI("APPLY", String("Change to fan ") + idx + " applied");
 }
 
 // ==== HTTP Basics ====
@@ -1311,7 +1311,7 @@ static void sendJsonStatus(NetworkClient &c) {
 static void commitIfPending() {
   if (g_otaPendingVerify.exchange(false)) {   // idempotent: Doppelaufruf ungefaehrlich
     esp_ota_mark_app_valid_cancel_rollback();
-    LOGI("OTA", "Abbild als gueltig markiert (bewusster Neustart aus laufendem Abbild)");
+    LOGI("OTA", "Image marked as valid (intended restart of the running image)");
   }
 }
 
@@ -1334,17 +1334,17 @@ static bool handleOTA(NetworkClient &c, size_t contentLength) {
   commitIfPending();
   if (contentLength == 0) {
     apiFail(c, 400, "Bad Request", "No Content or chunked unsupported");
-    LOGE("OTA", "kein Rumpf / chunked nicht unterstuetzt");
+    LOGE("OTA", "no body / chunked not supported");
     return false;
   }
   if (contentLength > 0x200000) {  // > 2 MB passt in keinen App-Slot
     apiFail(c, 413, "Payload Too Large", "too large");
-    LOGE("OTA", "Abbild zu gross");
+    LOGE("OTA", "Image too large");
     return false;
   }
   if (!Update.begin(contentLength)) {
     apiFailEsc(c, 500, "Internal Server Error", Update.errorString());
-    LOGE("OTA", String("Update.begin fehlgeschlagen: ") + Update.errorString());
+    LOGE("OTA", String("Update.begin failed: ") + Update.errorString());
     return false;
   }
   const size_t BUFSZ = 1024;
@@ -1353,7 +1353,7 @@ static bool handleOTA(NetworkClient &c, size_t contentLength) {
   unsigned long t0 = millis();
   const unsigned long ota_start = t0;   // §SEC-3: absolutes Gesamtbudget (t0 wird pro Byte-Fortschritt zurueckgesetzt)
   int lastPct = -1;
-  LOGI("OTA", String("Uebertragung beginnt, ") + contentLength + " Byte");
+  LOGI("OTA", String("Upload starts, ") + contentLength + " bytes");
   while (received < contentLength && !elapsed(millis(), t0, BODY_RD_TIMEOUT)
          && !elapsed(millis(), ota_start, OTA_TIMEOUT_TOTAL_MS)) {
     int n = c.read(buf, min((int)BUFSZ, (int)(contentLength - received)));
@@ -1363,28 +1363,28 @@ static bool handleOTA(NetworkClient &c, size_t contentLength) {
       if (w != (size_t)n) {
         apiFail(c, 500, "Internal Server Error", "Write error");
         Update.abort();
-        LOGE("OTA", "Schreibfehler beim Abbild");
+        LOGE("OTA", "Write error");
         return false;
       }
       received += n; t0 = millis();
       int pct = (int)((received * 100UL) / contentLength);
-      if (pct != lastPct && (pct % 5 == 0 || pct >= 99)) { LOGI("OTA", String("Fortschritt ") + pct + "%"); lastPct = pct; }
+      if (pct != lastPct && (pct % 5 == 0 || pct >= 99)) { LOGI("OTA", String("Progress ") + pct + "%"); lastPct = pct; }
     } else { feedWdt(); delay(1); }
   }
   if (received != contentLength) {
     apiFail(c, 400, "Bad Request", "Timeout or size mismatch");
     Update.abort();
-    LOGE("OTA", "Zeitueberschreitung oder Groesse passt nicht");
+    LOGE("OTA", "Timeout or size mismatch");
     return false;
   }
   if (!Update.end()) {
     apiFailEsc(c, 500, "Internal Server Error", Update.errorString());
-    LOGE("OTA", String("Update.end fehlgeschlagen: ") + Update.errorString());
+    LOGE("OTA", String("Update.end failed: ") + Update.errorString());
     return false;
   }
-  LOGI("OTA", "Abbild angenommen -> Neustart");
+  LOGI("OTA", "Image accepted -> restart");
   httpSendHeaderOK(c, "application/json; charset=UTF-8");
-  c.print(F("{\"ok\":true,\"message\":\"Firmware erfolgreich aktualisiert\",\"reboot\":true,\"reboot_in\":5}"));
+  c.print(F("{\"ok\":true,\"message\":\"Firmware updated\",\"reboot\":true,\"reboot_in\":5}"));
   c.flush(); prepareRestart(); delay(300); ESP.restart();
   return true;
 }
@@ -1436,7 +1436,7 @@ static void apiFanSave(NetworkClient &c, const String &body) {
   if (newPwm != f.pwmPin && !validPwmForFan(newPwm,  (int8_t)idx)) { apiErr(c, "pwm pin invalid/busy"); return; }
   if (newTac != f.tachPin && !validTachForFan(newTac, (int8_t)idx)) { apiErr(c, "tach pin invalid/busy"); return; }
   if (isNew && (newPwm == 0xFF || newTac == 0xFF)) { apiErr(c, "pins required"); return; }  // neuer Luefter braucht Pins
-  if (newPwm != 0xFF && newPwm == newTac) { apiErr(c, "pwm/tach pin gleich"); return; }     // ein GPIO kann nicht PWM UND Tacho
+  if (newPwm != 0xFF && newPwm == newTac) { apiErr(c, "pwm and tach pin are the same"); return; }     // ein GPIO kann nicht PWM UND Tacho
 
   ApplyJob j; j.idx = (uint8_t)idx;
   // isNew: Name IMMER schreiben — sonst bleibt bei cleanName=="fan" (leer/"Fan"/Sonderzeichen) nameChanged false
@@ -1445,7 +1445,7 @@ static void apiFanSave(NetworkClient &c, const String &body) {
   if (inv != f.invertPwm) { j.invert = inv; j.invChanged = true; }
   if (newPwm != f.pwmPin || newTac != f.tachPin) { j.pwmPin = newPwm; j.tachPin = newTac; j.pinsChanged = true; }
   if (j.nameChanged || j.invChanged || j.pinsChanged) {
-    if (!applyQueue((uint8_t)idx, j)) { apiErr(c, "Auftrags-Puffer voll, bitte erneut versuchen"); return; }
+    if (!applyQueue((uint8_t)idx, j)) { apiErr(c, "queue full, please try again"); return; }
   }
   apiOk(c);
 }
@@ -1457,7 +1457,7 @@ static void apiFanDelete(NetworkClient &c, const String &body) {
   // Jeder BELEGTE Slot (Name gesetzt) ist loeschbar — auch unkonfiguriert (ohne Pins).
   if (idx < 0 || idx >= MAX_FANS || fans[idx].name[0] == 0) { apiErr(c, "bad idx"); return; }
   ApplyJob j; j.idx = (uint8_t)idx; j.deleteFan = true;
-  if (!applyQueue((uint8_t)idx, j)) { apiErr(c, "Auftrags-Puffer voll, bitte erneut versuchen"); return; }
+  if (!applyQueue((uint8_t)idx, j)) { apiErr(c, "queue full, please try again"); return; }
   apiOk(c);
 }
 
@@ -1474,7 +1474,7 @@ static void apiCalib(NetworkClient &c, const String &body) {
   fansUnlock();
   if (formGet(body, F("cmin"),  s)) j.calMin = dutyFromPct((uint8_t)constrain(s.toInt(), 0, 100));
   if (formGet(body, F("cnote"), s)) safeStrcpy(j.calNote, sizeof(j.calNote), s);
-  if (!applyQueue((uint8_t)idx, j)) { apiErr(c, "Auftrags-Puffer voll, bitte erneut versuchen"); return; }
+  if (!applyQueue((uint8_t)idx, j)) { apiErr(c, "queue full, please try again"); return; }
   apiOk(c);
 }
 
@@ -1484,7 +1484,7 @@ static void apiMqttSave(NetworkClient &c, const String &body) {
   // jeder Konfig-Mutation und VOR dem Reboot. Sonst koennte ein praeparierter Prefix MQTT-Topics
   // (Wildcards) oder das HA-Discovery-JSON brechen.
   String newPrefix; bool hasPrefix = formGet(body, F("prefix"), s);
-  if (hasPrefix) { newPrefix = s; if (!mqttPrefixValid(newPrefix.c_str())) { apiErr(c, "prefix: nur A-Za-z0-9_- , 1..15 Zeichen"); return; } }
+  if (hasPrefix) { newPrefix = s; if (!mqttPrefixValid(newPrefix.c_str())) { apiErr(c, "prefix: only A-Za-z0-9_- , 1..15 characters"); return; } }
   // §F5: alten Stand sichern, neue Werte uebernehmen, dann pruefen ob sich WIRKLICH etwas geaendert
   // hat -> nur dann schreiben + Reboot (kein unnoetiger Neustart bei unveraendertem Speichern).
   MQTTConfig old = mqttConfig;
@@ -1504,7 +1504,7 @@ static void apiMqttSave(NetworkClient &c, const String &body) {
               || strcmp(old.user,   mqttConfig.user)   != 0
               || strcmp(old.prefix, mqttConfig.prefix) != 0
               || mqttPassChanged(passProvided, old.pass, mqttConfig.pass);
-  if (!changed) { LOGI("MQTT", "Konfiguration unveraendert — kein Neustart"); apiOk(c); return; }   // §F5
+  if (!changed) { LOGI("MQTT", "Configuration unchanged, no restart"); apiOk(c); return; }   // §F5
 
   // §5.5/§B4: HA gerade ausgeschaltet -> Entitaeten einmalig entfernen (sonst Geister).
   // Das sind bis zu zwei retained QoS-1-Publishes je Luefter. Frueher folgte darauf sofort
@@ -1517,7 +1517,7 @@ static void apiMqttSave(NetworkClient &c, const String &body) {
       if (fanPresentIdx(i)) { haDiscoveryFan(i, false); haCleared++; }
   }
   Preferences p;
-  if (!nvsOpen(p, "mqtt", false)) { apiErr(c, "NVS nicht beschreibbar"); return; }
+  if (!nvsOpen(p, "mqtt", false)) { apiErr(c, "NVS not writable"); return; }
   p.putBool("enabled", mqttConfig.enabled);
   p.putString("host",   mqttConfig.host);
   p.putUShort("port",   mqttConfig.port);
@@ -1526,7 +1526,7 @@ static void apiMqttSave(NetworkClient &c, const String &body) {
   p.putString("prefix", mqttConfig.prefix);
   p.putBool("hadisc", mqttConfig.haDisc);
   p.end();
-  LOGI("MQTT", "Konfiguration gespeichert -> Neustart");
+  LOGI("MQTT", "Configuration saved -> restart");
   apiOk(c);
   // esp-mqtt wird in setup() konfiguriert (kein sauberes Runtime-Reconfig) -> Neustart
   // übernimmt die neue Konfig. Reboot ist rollback-sicher (Image ist valid).
@@ -1543,7 +1543,7 @@ static void apiMqttSave(NetworkClient &c, const String &body) {
 static void apiSafeModeReset(NetworkClient &c, const String &body) {
   (void)body;
   Preferences p;
-  if (!nvsOpen(p, "sys", false)) { apiErr(c, "NVS nicht beschreibbar"); return; }
+  if (!nvsOpen(p, "sys", false)) { apiErr(c, "NVS not writable"); return; }
   p.putUChar("crash_streak", 0);
   p.putUChar("safe_mode", 0);
   p.end();
@@ -1647,7 +1647,7 @@ static void restoreSavedDuties() {
     }
   }
   p.end();
-  if (restored > 0) LOGI("STATE", String(restored) + " gespeicherte Drehzahl-Sollwerte wiederhergestellt");
+  if (restored > 0) LOGI("STATE", String(restored) + " saved target values restored");
 }
 
 // §5.3: Netz-Task auf Core 0 — Link-Watch + HTTP + Telemetrie-/Log-Drains.
@@ -1663,13 +1663,13 @@ static void networkTask(void *arg) {
 
     // Netz-Status aus async ETH-Events
     bool ipNow = ethHasIp();
-    if (ipNow && !httpUp.load()) { httpServer.begin(); ethStartMdns(); httpUp.store(true); LOGI("NET", String("erreichbar unter ") + ethLocalIp()); }
+    if (ipNow && !httpUp.load()) { httpServer.begin(); ethStartMdns(); httpUp.store(true); LOGI("NET", String("reachable at ") + ethLocalIp()); }
     if (!ipNow && httpUp.load() && !ethLinkUp()) httpUp.store(false);   // Link weg -> Server pausiert
     // Link > 15 s weg -> harter Treiber-Reset (Cooldown 5 s). DHCP-Lease erneuert esp-netif selbst.
     if (!ethLinkUp()) {
       if (g_linkLostSince == 0) g_linkLostSince = now;
       if (elapsed(now, g_linkLostSince, ETH_LINK_LOST_RESET_MS) && elapsed(now, g_lastEthReinit, ETH_REINIT_COOLDOWN_MS)) {
-        LOGW("NET", "Verbindung >15 s weg — Treiber wird hart neu gestartet");
+        LOGW("NET", "Connection lost for >15 s, hard restart of the driver");
         g_lastEthReinit = now;
         httpUp.store(false);
         ethHardReset();
@@ -1732,7 +1732,7 @@ void setup() {
     if (esp_ota_get_state_partition(running, &st) == ESP_OK &&
         st == ESP_OTA_IMG_PENDING_VERIFY) {
       g_otaPendingVerify.store(true);
-      LOGW("OTA", "Abbild noch unbestaetigt — 90-s-Bewaehrung laeuft");
+      LOGW("OTA", "Image not confirmed yet, 90 s health window running");
     }
   }
 
@@ -1764,7 +1764,7 @@ void setup() {
     // SAFE MODE: feste 70 % Failsafe, kein Restore, MQTT bleibt aus (loop).
     for (uint8_t i = 0; i < MAX_FANS; i++)
       if (fanPresentIdx(i)) dutyEnqueue(i, dutyFromPct(70));
-    LOGW("SAFE", "Absturz-Schleife erkannt — Notlauf 70 %, MQTT aus");
+    LOGW("SAFE", "Crash loop detected, failsafe 70 %, MQTT off");
   } else {
     restoreSavedDuties();  // [B1] (Hardware ist bereits auf 0)
   }
@@ -1774,7 +1774,7 @@ void setup() {
   // setzt g_ethHasIp; httpServer wird in loop() gestartet, sobald die IP da ist.
   feedWdt();
   ethRegisterEvents();   // §F7: Event-Callback EINMALIG, vor dem ersten ethBegin (ethHardReset re-registriert nicht mehr)
-  if (!ethBegin()) LOGE("NET", "Ethernet-Treiber startet nicht");
+  if (!ethBegin()) LOGE("NET", "Ethernet driver does not start");
   feedWdt();
 
   // [Stufe2/2] esp-mqtt zuletzt starten (Task läuft eigenständig, Auto-Reconnect; onMqttConnect
@@ -1789,10 +1789,10 @@ void setup() {
     mqtt.enableLastWillMessage(g_mqttLwtTopic.c_str(), "offline", true);
     mqtt.setKeepAlive(30);
     mqtt.loopStart();
-    LOGI("MQTT", String("MQTT-Task gestartet (Port ") + mqttConfig.port + ")");  // §F11a: Broker-IP nicht ins Log
+    LOGI("MQTT", String("MQTT task started (port ") + mqttConfig.port + ")");  // §F11a: Broker-IP nicht ins Log
   }
 
-  LOGI("BOOT", "Start abgeschlossen.");
+  LOGI("BOOT", "Startup complete.");
   logDrain();   // §4.6: Setup-Log-Burst aus der Queue in gLogBuf flushen (vor Task-Start)
 
   // §5.3: Netz-Task auf Core 0 starten (Control bleibt loopTask/Core 1, anderer Core -> keine
@@ -1803,7 +1803,7 @@ void setup() {
   // dann ist ein sofortiger Neustart richtig: er faellt (bei frischem OTA) ueber das
   // Health-Window in den Bootloader-Rollback, statt unerreichbar weiterzulaufen.
   if (xTaskCreatePinnedToCore(networkTask, "net", 8192, nullptr, 5, &g_netTaskHandle, 0) != pdPASS) {
-    LOGE("BOOT", "Netz-Task laesst sich nicht starten -> Neustart");
+    LOGE("BOOT", "Network task cannot be started -> restart");
     persistLogTail();
     delay(100);
     esp_restart();
@@ -1837,7 +1837,7 @@ void loop() {
     if (elapsed(now, 0, OTA_HEALTH_MS) && reachable) {
       commitIfPending();
     } else if (elapsed(now, 0, 120000UL) && !reachable) {
-      LOGE("OTA", "120 s nicht erreichbar (IP, HTTP, Netz-Herzschlag) — Neustart, Ruecksprung auf das vorherige Abbild");
+      LOGE("OTA", "Not reachable for 120 s (IP, HTTP, network heartbeat), restart, back to the previous image");
       persistLogTail();
       delay(100);
       esp_restart();   // ohne commit -> PENDING_VERIFY bleibt -> Bootloader-Rollback

@@ -1,79 +1,76 @@
-# MQTT-Anbindung
+# MQTT
 
-Das Gerät verbindet sich als Client zu einem MQTT-Broker (Konfiguration im Web-UI unter
-**Einstellungen → MQTT**). Die `deviceId` wird aus der MAC abgeleitet und sieht so aus:
-`ws-s3eth-XXXXXX`.
+[Deutsch](MQTT.de.md)
 
-## Topic-Schema
+The device connects to an MQTT broker as a client (web interface: **Settings → MQTT**). The `deviceId` is derived from
+the MAC address and looks like `ws-s3eth-XXXXXX`.
 
-Flach: Geräte-Info unter `info/`, pro Lüfter drei Datenpunkte unter dem (klein geschriebenen) Lüfternamen:
+## Topics
+
+Flat layout: device information under `info/`, and three values per fan under its name in lower case:
 
 ```
-<prefix>/<deviceId>/info/status        online / offline        (retained, Last-Will)
-<prefix>/<deviceId>/info/version       Firmware-Version (z. B. 5.2.0)   (retained)
-<prefix>/<deviceId>/info/ip            aktuelle IP-Adresse     (retained)
-<prefix>/<deviceId>/<fan>/speed        Ist-Stellwert 0–100 %   (retained)
-<prefix>/<deviceId>/<fan>/set          Befehl 0–100            (kein Retain)
-<prefix>/<deviceId>/<fan>/rpm          Drehzahl
+<prefix>/<deviceId>/info/status        online / offline        (retained, last will)
+<prefix>/<deviceId>/info/version       firmware version (e.g. 5.6.0)   (retained)
+<prefix>/<deviceId>/info/ip            current IP address      (retained)
+<prefix>/<deviceId>/<fan>/speed        current value 0–100 %   (retained)
+<prefix>/<deviceId>/<fan>/set          command 0–100           (not retained)
+<prefix>/<deviceId>/<fan>/rpm          speed
 ```
 
-`status`, `sys` und `info` sind als Lüfternamen reserviert (kollidieren nicht mit `info/`).
+`status`, `sys` and `info` are reserved and cannot be used as fan names.
 
-Beispiel (prefix `esp`, Lüfter `nas`):
+Example (prefix `esp`, fan `fan-a`):
 
-| Topic | Richtung | Wert |
+| Topic | Direction | Value |
 |---|---|---|
-| `esp/ws-s3eth-1A2B3C/info/status` | Gerät → Broker | `online` (retained), `offline` (Last-Will) |
-| `esp/ws-s3eth-1A2B3C/info/version` | Gerät → Broker | z. B. `5.2.0` (retained) |
-| `esp/ws-s3eth-1A2B3C/info/ip` | Gerät → Broker | z. B. `10.0.0.42` (retained) |
-| `esp/ws-s3eth-1A2B3C/fan-a/speed` | Gerät → Broker | z. B. `58` (Ist-%, retained) |
-| `esp/ws-s3eth-1A2B3C/fan-a/rpm` | Gerät → Broker | z. B. `864` |
-| `esp/ws-s3eth-1A2B3C/fan-a/set` | Broker → Gerät | `0`–`100` (Sollwert in %) |
+| `esp/ws-s3eth-1A2B3C/info/status` | device → broker | `online` (retained), `offline` (last will) |
+| `esp/ws-s3eth-1A2B3C/info/version` | device → broker | e.g. `5.6.0` (retained) |
+| `esp/ws-s3eth-1A2B3C/info/ip` | device → broker | e.g. `10.0.0.42` (retained) |
+| `esp/ws-s3eth-1A2B3C/fan-a/speed` | device → broker | e.g. `58` (current value in %, retained) |
+| `esp/ws-s3eth-1A2B3C/fan-a/rpm` | device → broker | e.g. `864` |
+| `esp/ws-s3eth-1A2B3C/fan-a/set` | broker → device | `0`–`100` (target value in %) |
 
-Wichtig:
-- **Steuern** ausschließlich über `…/<fan>/set` (0–100). `…/speed` ist der **Ist-Wert** und
-  wird vom Gerät retained gepublisht — schreibe NICHT auf `speed` (Ist und Soll auf einem
-  Topic würde eine Rückkopplung erzeugen, deshalb der getrennte `set`-Datenpunkt).
-- `set`-Payloads ohne Ziffer werden ignoriert (Schutz gegen Fehl-Publishes / geleerte
-  retained Topics) — der Lüfter fällt also nicht versehentlich auf 0 %.
-- Beim Umbenennen/Löschen eines Lüfters räumt das Gerät das alte retained `…/speed`-Topic auf.
+Important:
+- **Control** a fan only through `…/<fan>/set` (0–100). `…/speed` is the **current value**, published by the device and
+  retained. Do NOT write to `speed`: current and target value on one topic would create a feedback loop, that is why
+  `set` is separate.
+- `set` messages without a digit are ignored (protection against wrong messages and cleared retained topics), so a fan
+  does not drop to 0 % by accident.
+- When a fan is renamed or deleted, the device clears the old retained `…/speed` topic.
 
-## Beispiel: ioBroker
+## Example: ioBroker
 
-Der MQTT-Adapter (Broker- oder Client-Modus) legt eingehende Topics **automatisch** als
-Objekte an — für `info/*` und `speed`/`rpm` ist also nichts zu konfigurieren. Aus
-`esp/ws-s3eth-1A2B3C/fan-a/speed` wird das Objekt:
+The MQTT adapter (as broker or client) creates objects for incoming topics **by itself**, so there is nothing to set up
+for `info/*`, `speed` and `rpm`. `esp/ws-s3eth-1A2B3C/fan-a/speed` becomes the object:
 
 ```
 mqtt.0.esp.ws-s3eth-1A2B3C.fan-a.speed
 ```
 
-Zum **Steuern** schreibst du den Sollwert (0–100) auf den `set`-Datenpunkt mit `ack:false`:
+To **control** a fan, write the target value (0–100) to the `set` state with `ack:false`:
 
 ```
 mqtt.0.esp.ws-s3eth-1A2B3C.fan-a.set  =  60   (ack:false)
 ```
 
-Damit der Adapter diesen Wert auch wirklich an den Broker published, muss er für eigene
-States auf Änderung publishen (Standard im Broker-Modus). Schnelltest, dass der Befehl
-ankommt: das Gerät loggt jeden empfangenen Befehl (Web-UI → System → Log:
-`MQTT: set nas -> 60%`).
+For this value to reach the broker, the adapter has to publish its own states on change (default in broker mode). To
+check that a command arrives: the device logs every command it receives (web interface → System → Load logs:
+`MQTT: set fan-a -> 60%`).
 
-## Home Assistant (optional, default aus)
+## Home Assistant (optional, off by default)
 
-Für Nutzer mit Home Assistant: der Schalter **Einstellungen → MQTT → Home-Assistant-Discovery**
-lässt das Gerät pro Lüfter zwei retained Discovery-Config-Topics publishen, damit HA die Entitäten
-automatisch anlegt (Discovery-Prefix fest `homeassistant`):
+With **Settings → MQTT → Home Assistant discovery** the device publishes two retained discovery topics per fan, so Home
+Assistant creates the entities by itself (discovery prefix fixed to `homeassistant`):
 
-- `homeassistant/number/<deviceId>/<fan>/config` — Sollwert 0–100 % als Slider
+- `homeassistant/number/<deviceId>/<fan>/config`: target value 0–100 % as a slider
   (`command_topic`=`…/<fan>/set`, `state_topic`=`…/<fan>/speed`, `min:0`/`max:100`)
-- `homeassistant/sensor/<deviceId>/<fan>_rpm/config` — Drehzahl (RPM)
+- `homeassistant/sensor/<deviceId>/<fan>_rpm/config`: speed (RPM)
 
-Alle Entitäten teilen einen `device`-Block (Gruppierung als ein Gerät in HA) und nutzen
-`availability_topic`=`…/info/status` (online/offline). Beim Umbenennen/Löschen eines Lüfters oder
-Ausschalten der Option werden die Config-Topics geleert → keine Geister-Entitäten. Für **ioBroker**-Nutzer
-ist die Option irrelevant — die `homeassistant/…`-Topics werden dort einfach ignoriert.
+All entities share one `device` block (grouped as one device in Home Assistant) and use
+`availability_topic`=`…/info/status` (online/offline). When a fan is renamed or deleted, or the option is turned off,
+the discovery topics are cleared, so no ghost entities remain. With **ioBroker** the option is not needed, the
+`homeassistant/…` topics are ignored there.
 
-> Wechselt man von einem älteren, anders strukturierten Schema, muss die eigene Logik
-> (Skripte/Visualisierung) auf die neuen Objekt-IDs und die 0–100-Skala umgezogen werden —
-> das ist Sache der jeweiligen Home-Automation, nicht der Firmware.
+> When you switch from an older, differently structured layout, your own logic (scripts, visualization) has to be moved
+> to the new object IDs and the 0–100 scale. That is up to your home automation, not the firmware.

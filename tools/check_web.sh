@@ -29,10 +29,13 @@ if ! node --check "$TMP/ui.js" 2>"$TMP/js.err"; then
 fi
 
 # --- Python: Mock und Werkzeuge ---
-for p in tools/mock_api.py tools/extract_ui_js.py; do
+for p in tools/mock_api.py tools/extract_ui_js.py tools/check_texts.py; do
     python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$p" \
         || { echo "SYNTAXFEHLER: $p"; rc=1; }
 done
+
+# --- Texte: alles auf Englisch und Deutsch vorhanden ---
+python3 tools/check_texts.py || rc=1
 
 # --- Shell-Skripte ---
 sh   -n tools/build_ui.sh   || { echo "SYNTAXFEHLER: tools/build_ui.sh"; rc=1; }
@@ -67,5 +70,5 @@ if entpackt != quelle:
              "        (%d Byte im Header vs. %d Byte in der Quelle)" % (len(entpackt), len(quelle)))
 PYEOF
 
-[ "$rc" -eq 0 ] && echo "Oberflaeche/Werkzeuge: Syntax OK (inline-JS + 2 Python + 4 Shell + ui_asset.h aktuell)"
+[ "$rc" -eq 0 ] && echo "Oberflaeche/Werkzeuge: Syntax OK (inline-JS + 3 Python + 4 Shell + ui_asset.h aktuell)"
 exit "$rc"

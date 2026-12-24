@@ -6,7 +6,7 @@
 
 **Steuert bis zu 8 PWM-Lüfter über das Netzwerk: Drehzahl-Rückmeldung, Weboberfläche, MQTT, für den Dauerbetrieb gebaut**
 
-**Release:** [![Release](https://img.shields.io/github/v/release/krobipd/esp32-s3-eth-fan-controller?sort=semver&label=Release&color=2ea44f)](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases/latest) [![Downloads](https://img.shields.io/github/downloads/krobipd/esp32-s3-eth-fan-controller/fan_controller.ino.bin?label=Downloads&displayAssetName=false&color=2ea44f)](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases)
+**Release:** [![Release](https://img.shields.io/github/v/release/krobipd/esp32-s3-eth-fan-controller?sort=semver&label=Release&color=2ea44f)](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases/latest) [![Downloads](https://img.shields.io/github/downloads/krobipd/esp32-s3-eth-fan-controller/fan-controller.bin?label=Downloads&displayAssetName=false&color=2ea44f)](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases)
 
 **Build:** [![Build](https://github.com/krobipd/esp32-s3-eth-fan-controller/actions/workflows/build.yml/badge.svg)](https://github.com/krobipd/esp32-s3-eth-fan-controller/actions/workflows/build.yml) ![ESP32-S3](https://img.shields.io/badge/ESP32--S3-W5500%20%2F%20PoE-E7352C?logo=espressif&logoColor=white) ![Arduino](https://img.shields.io/badge/Arduino-Core%203.3.8-00979D?logo=arduino&logoColor=white) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -23,12 +23,12 @@ Drehzahl und lässt sich über eine Weboberfläche oder MQTT bedienen. Typischer
 NAS, USV oder Switches kühlen, während die Hausautomation bestimmt, wie schnell die Lüfter drehen. Kein WLAN, kein
 Bluetooth, keine Cloud.
 
-![Dashboard](docs/img/dashboard.png)
+![Dashboard](docs/img/dashboard.de.png)
 
 ## Was die Firmware kann
 
 - **Weboberfläche** mit Drehzahl in Echtzeit, Schiebereglern, Einrichten und Kalibrieren der Lüfter, MQTT-Einstellungen,
-  Update und Protokoll. Hell und dunkel.
+  Update und Protokoll. Hell und dunkel, englisch und deutsch.
 - **MQTT** mit einfachem Aufbau, gespeicherten Werten und Online-Status.
 - **Home Assistant** erkennt die Lüfter auf Wunsch von selbst, mit Sollwert und Drehzahl. **ioBroker** übernimmt die
   Werte über den MQTT-Adapter, jedes andere MQTT-System geht auch.
@@ -51,19 +51,19 @@ Bluetooth, keine Cloud.
 
 ## Installation
 
-1. **Lüfter verkabeln**, nur an erlaubte Pins: [WIRING.md](docs/WIRING.md).
+1. **Lüfter verkabeln**, nur an erlaubte Pins: [WIRING.de.md](docs/WIRING.de.md).
 2. **Firmware aufspielen.** Ein neues Board braucht sie einmal über USB, gebaut mit **abgeschaltetem PSRAM** und einem
-   Partitionsschema mit zwei App-Bereichen: [BUILD.md](docs/BUILD.md). Danach `fan_controller.ino.bin` aus dem
+   Partitionsschema mit zwei App-Bereichen: [BUILD.de.md](docs/BUILD.de.md). Danach `fan-controller.bin` aus dem
    [aktuellen Release](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases/latest) laden und in der
    Weboberfläche unter **Firmware** hochladen.
 3. **Lüfter einrichten** unter `http://<geräte-ip>/`: Name, Pins und bei Bedarf der Mindestwert zum Anlaufen:
-   [USAGE.md](docs/USAGE.md).
-4. **MQTT verbinden**, wenn die Hausautomation steuern soll: [MQTT.md](docs/MQTT.md).
+   [USAGE.de.md](docs/USAGE.de.md).
+4. **MQTT verbinden**, wenn die Hausautomation steuern soll: [MQTT.de.md](docs/MQTT.de.md).
 
 In den ersten 90 Sekunden nach einem Update nicht vom Strom trennen, das Gerät prüft die neue Firmware noch.
 
 > PSRAM muss abgeschaltet bleiben, weil es GPIO 33–37 belegt, die hier für Drehzahlsignale gebraucht werden.
-> Einzelheiten in [HARDWARE.md](docs/HARDWARE.md).
+> Einzelheiten in [HARDWARE.de.md](docs/HARDWARE.de.md).
 
 ## MQTT
 
@@ -82,12 +82,12 @@ Beispiel: `esp/ws-s3eth-1A2B3C/fan-a/set` = `60`.
 
 | | |
 |---|---|
-| [HARDWARE.md](docs/HARDWARE.md) | Board, Arduino-Einstellungen, Pins |
-| [WIRING.md](docs/WIRING.md) | Lüfter, Strom und Signale anschließen |
-| [BUILD.md](docs/BUILD.md) | Bauen, Aktualisieren, Rettung |
-| [USAGE.md](docs/USAGE.md) | Weboberfläche, Einrichten, Kalibrieren |
-| [MQTT.md](docs/MQTT.md) | Topics, ioBroker, Home Assistant |
-| [API.md](docs/API.md) | HTTP- und JSON-Schnittstelle |
+| [HARDWARE.de.md](docs/HARDWARE.de.md) | Board, Arduino-Einstellungen, Pins |
+| [WIRING.de.md](docs/WIRING.de.md) | Lüfter, Strom und Signale anschließen |
+| [BUILD.de.md](docs/BUILD.de.md) | Bauen, Aktualisieren, Rettung |
+| [USAGE.de.md](docs/USAGE.de.md) | Weboberfläche, Einrichten, Kalibrieren |
+| [MQTT.de.md](docs/MQTT.de.md) | Topics, ioBroker, Home Assistant |
+| [API.de.md](docs/API.de.md) | HTTP- und JSON-Schnittstelle |
 
 ## Selbst bauen
 

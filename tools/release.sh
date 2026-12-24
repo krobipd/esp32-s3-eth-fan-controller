@@ -18,7 +18,7 @@ cd "$(dirname "$0")/.."
 INO="fan_controller/fan_controller.ino"
 FQBN="esp32:esp32:esp32s3:CDCOnBoot=cdc"
 OUT="/tmp/fanctl-release"
-BIN="$OUT/fan_controller.ino.bin"
+BIN="$OUT/fan-controller.bin"   # gleicher Name in jedem Release, sonst zaehlt GitHub die Downloads nicht zusammen
 DEVICE="${FANCTL_DEVICE:-fan-controller.local}"   # OTA-Ziel; fürs Flashen besser die IP setzen (mDNS löst nach Reboot langsam): FANCTL_DEVICE=10.x.x.x
 # Reihenfolge: ausdrücklich gesetzt > arduino-cli im PATH > die der Arduino IDE auf macOS.
 CLI="${ARDUINO_CLI:-$(command -v arduino-cli || echo "/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli")}"
@@ -40,6 +40,7 @@ do_build() {
   echo "== Testkette =="           ; bash tools/run_tests.sh
   echo "== Verhaltenstests =="     ; bash tools/test_mock.sh
   echo "== Compile ($FQBN) =="     ; rm -rf "$OUT"; "$CLI" compile --fqbn "$FQBN" --output-dir "$OUT" fan_controller
+  mv "$OUT/fan_controller.ino.bin" "$BIN"   # arduino-cli benennt nach dem Sketch
   echo "OK build — Code-Version $(vcode) — Image $BIN"
 }
 
@@ -59,7 +60,8 @@ do_prep() {
   # anderen Rechner gaebe es diesen Schutz gar nicht.
   git add fan_controller ui tools tests docs .github README.md README.de.md CHANGELOG.md LICENSE .gitignore
   git status --short
-  git commit -m "v$ver" -m "$text" ${COMMIT_FOOTER:+-m "$COMMIT_FOOTER"}
+  # Schon alles committet? Dann ist nur noch zu pushen.
+  git diff --cached --quiet || git commit -m "v$ver" -m "$text" ${COMMIT_FOOTER:+-m "$COMMIT_FOOTER"}
   git push -u origin "$br"
   gh pr create --base main --title "v$ver" --body "$text${PR_FOOTER:+$'\n\n'$PR_FOOTER}"
   echo
@@ -81,7 +83,7 @@ do_publish() {
   after="$(git rev-parse origin/main)"
   [[ "$before" != "$after" ]] || die "main-HEAD hat sich NICHT bewegt — Merge nicht erfolgt, KEIN Release"
   echo "main HEAD jetzt: $(git rev-parse --short HEAD)"
-  (cd "$OUT" && sha256sum fan_controller.ino.bin > SHA256SUMS.txt)
+  (cd "$OUT" && sha256sum fan-controller.bin > SHA256SUMS.txt)
   gh release create "v$ver" --target main --title "Fan Controller $ver" --notes "$text" "$BIN" "$OUT/SHA256SUMS.txt"
   git branch -D "$br" 2>/dev/null || true; git remote prune origin >/dev/null 2>&1 || true
   echo
