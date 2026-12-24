@@ -60,7 +60,8 @@ do_prep() {
   # anderen Rechner gaebe es diesen Schutz gar nicht.
   git add fan_controller ui tools tests docs .github README.md README.de.md CHANGELOG.md LICENSE .gitignore
   git status --short
-  git commit -m "v$ver" -m "$text" ${COMMIT_FOOTER:+-m "$COMMIT_FOOTER"}
+  # Schon alles committet? Dann ist nur noch zu pushen.
+  git diff --cached --quiet || git commit -m "v$ver" -m "$text" ${COMMIT_FOOTER:+-m "$COMMIT_FOOTER"}
   git push -u origin "$br"
   gh pr create --base main --title "v$ver" --body "$text${PR_FOOTER:+$'\n\n'$PR_FOOTER}"
   echo
