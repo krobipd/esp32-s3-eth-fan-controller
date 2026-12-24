@@ -46,7 +46,7 @@ genügen dem Controller mit großem Abstand.
 | SCLK | 13 |
 | CS | 14 |
 | RST | 9 |
-| INT | 10 (im Code nicht genutzt, geblockt) |
+| INT | 10 (vom Ethernet-Treiber genutzt, geblockt) |
 
 SPI-Takt: 20 MHz (innerhalb des stabilen W5500-Bereichs bei fester Verdrahtung).
 

@@ -1,128 +1,127 @@
 <div align="center">
 
-# 🌀 ESP32-S3-ETH Fan Controller
+<img src="docs/img/icon.svg" width="160" alt="Fan Controller icon">
 
-**Bis zu 8 PWM-Lüfter mit Tacho-Rückmeldung · Web-UI + MQTT · gehärtet für den 24/7-Dauerbetrieb**
+# ESP32-S3-ETH Fan Controller
 
-[![Build](https://github.com/krobipd/esp32-s3-eth-fan-controller/actions/workflows/build.yml/badge.svg)](https://github.com/krobipd/esp32-s3-eth-fan-controller/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/krobipd/esp32-s3-eth-fan-controller?sort=semver&label=Release&color=2ea44f)](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases/latest)
-[![License: MIT](https://img.shields.io/github/license/krobipd/esp32-s3-eth-fan-controller?color=blue)](LICENSE)
-![Platform](https://img.shields.io/badge/Platform-ESP32--S3-E7352C?logo=espressif&logoColor=white)
-![Arduino](https://img.shields.io/badge/Arduino-Core_3.3.8-00979D?logo=arduino&logoColor=white)
-![MQTT](https://img.shields.io/badge/MQTT-ready-660099?logo=mqtt&logoColor=white)
-![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Auto--Discovery-41BDF5?logo=homeassistant&logoColor=white)
-![ioBroker](https://img.shields.io/badge/ioBroker-MQTT-3399CC?logo=iobroker&logoColor=white)
-![Ethernet](https://img.shields.io/badge/Ethernet-W5500%20%2F%20PoE-555555)
+**Controls up to 8 PWM fans over the network: speed feedback, web interface, MQTT, built for continuous operation**
+
+**Release:** [![Release](https://img.shields.io/github/v/release/krobipd/esp32-s3-eth-fan-controller?sort=semver&label=Release&color=2ea44f)](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases/latest) [![Downloads](https://img.shields.io/github/downloads/krobipd/esp32-s3-eth-fan-controller/fan_controller.ino.bin?label=Downloads&displayAssetName=false&color=2ea44f)](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases)
+
+**Build:** [![Build](https://github.com/krobipd/esp32-s3-eth-fan-controller/actions/workflows/build.yml/badge.svg)](https://github.com/krobipd/esp32-s3-eth-fan-controller/actions/workflows/build.yml) ![ESP32-S3](https://img.shields.io/badge/ESP32--S3-W5500%20%2F%20PoE-E7352C?logo=espressif&logoColor=white) ![Arduino](https://img.shields.io/badge/Arduino-Core%203.3.8-00979D?logo=arduino&logoColor=white) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**Support:** [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=ko-fi)](https://ko-fi.com/krobipd) [![PayPal](https://img.shields.io/badge/Donate-PayPal-blue.svg)](https://paypal.me/krobipd)
+
+[Deutsche Beschreibung](README.de.md)
 
 </div>
 
 ---
 
-Netzwerkfähiger PWM-Lüfter-Controller für das **Waveshare ESP32-S3-ETH** (W5500-Ethernet,
-PoE). Bis zu **8 Lüfter** mit Drehzahl-Rückmeldung (Tacho), Steuerung über eine schlanke
-**Web-UI** und **MQTT**. Headless im 24/7-Dauerbetrieb — kein WLAN, kein Bluetooth.
+Firmware for the **Waveshare ESP32-S3-ETH** (W5500 Ethernet, PoE). It drives up to eight PWM fans, reads their speed
+and is controlled through a web interface or MQTT. Typical use: cooling network and server hardware such as a NAS, a
+UPS or switches, while your home automation decides how fast the fans run. No Wi-Fi, no Bluetooth, no cloud.
 
-Typischer Einsatz: temperaturgesteuerte Kühlung von Netzwerk-/Server-Hardware (NAS, USV,
-Switches) über eine zentrale Steuerung; die eigentliche Regel-Logik kann eine
-Home-Automation (z. B. ioBroker) per MQTT übernehmen.
+![Dashboard](docs/img/dashboard.png)
 
-## ✨ Features
+## Features
 
-- **Web-UI** — eine statische, gzip-komprimierte Seite (Tabs: Dashboard / System /
-  Einstellungen / Firmware) + JSON-API. Live-RPM, Schieberegler, Lüfter anlegen/
-  kalibrieren, MQTT-Konfig, OTA-Upload, Logs. Hell/Dunkel-Modus.
-- **MQTT** — flaches Topic-Schema, Last-Will, retained Ist-Werte, optionale
-  Home-Assistant-Discovery. Consumer z. B. ioBroker.
-- **Auf 24/7 ausgelegt** — Dual-Core (Netzwerk/Steuerung getrennt), aktiver Watchdog,
-  wrap-sichere Zeitarithmetik (kein 49-Tage-Bug), NVS-schonende Persistenz, gehärtetes
-  HTTP, Safe-Mode mit Failsafe-Duty.
-- **Bombensicheres OTA** — Update in die inaktive Partition + automatisches
-  Bootloader-Rollback, falls ein frisches Image das Health-Window nicht übersteht.
-  (Auf der Zielhardware end-to-end verifiziert.)
+- **Web interface** with live speed, sliders, fan setup and calibration, MQTT settings, updates and logs. Light and dark
+  theme. The interface is in German.
+- **MQTT** with a simple topic layout, retained values and online status.
+- **Home Assistant** discovery built in (optional): each fan appears by itself with target value and speed.
+  **ioBroker** picks up the topics through its MQTT adapter, any other MQTT system works too.
+- **Built for continuous operation.** Network and fan control run on separate cores, a watchdog restarts the device if
+  it hangs, and the fans start before the network does.
+- **Safe updates over the network.** A new firmware goes into the inactive partition. If the device is not reachable
+  afterwards, the previous firmware comes back by itself.
 
-## 🔌 Integrationen
+## Requirements
 
-Das Gerät spricht **Standard-MQTT** und lässt sich damit an jede MQTT-fähige Home-Automation anbinden:
+- A Waveshare ESP32-S3-ETH board, powered by USB or PoE
+- 4-pin PWM fans with their own 12 V supply and a common ground with the board
+- Optional: an MQTT broker
 
-- **Home Assistant** — eingebaute **MQTT-Discovery** (in den MQTT-Einstellungen zuschaltbar): jeder Lüfter
-  erscheint automatisch als `number` (Soll-%) + `sensor` (RPM), inkl. Online/Offline-Status. Kein manuelles YAML.
-- **ioBroker** — über den MQTT-Adapter: die flachen Topics (`…/<lüfter>/speed`, `/set`, `/rpm`) landen direkt
-  als Datenpunkte.
-- **Beliebiger MQTT-Broker / Node-RED / eigene Logik** — flaches, dokumentiertes Topic-Schema, siehe
-  [docs/MQTT.md](docs/MQTT.md).
-
-## 📖 Dokumentation
-
-| Doku | Inhalt |
+| | |
 |---|---|
-| **[docs/HARDWARE.md](docs/HARDWARE.md)** | Board, Arduino-Einstellungen, Pinbelegung, Peripherie-Grenzen |
-| **[docs/WIRING.md](docs/WIRING.md)** | **Verkabelung**: 4-Pin-Lüfter, Strom/Masse, PWM- & Tacho-Leitung, Schaltbild |
-| **[docs/BUILD.md](docs/BUILD.md)** | Kompilieren (IDE/CLI), UI einbetten, OTA-Flash, Anti-Brick |
-| **[docs/USAGE.md](docs/USAGE.md)** | Web-UI, Lüfter einrichten & kalibrieren, Robustheits-Features |
-| **[docs/MQTT.md](docs/MQTT.md)** | Topic-Schema + ioBroker-Anbindung |
-| **[docs/API.md](docs/API.md)** | HTTP-/JSON-Schnittstelle |
+| **Fans** | up to 8, PWM at 25 kHz, speed signal with 2 pulses per turn |
+| **Network** | Ethernet (W5500), DHCP |
+| **Not supported** | Wi-Fi, HTTPS, password protection. Keep the device in your own network |
 
-## 🚀 Schnellstart
+## Installation
 
-1. **Verkabeln** — Lüfter (12 V extern), PWM- & Tacho-Leitung an erlaubte GPIOs, gemeinsame
-   Masse. Schritt für Schritt: **[WIRING.md](docs/WIRING.md)**.
-2. **Bauen & Flashen** — `tools/build_ui.sh`, dann kompilieren und per OTA flashen:
-   **[BUILD.md](docs/BUILD.md)**.
-   > ⚠️ **PSRAM = `Disabled`** bauen — der OPI-Bus belegt GPIO 33–37, die hier Tacho-Pins
-   > sind. Begründung in [HARDWARE.md](docs/HARDWARE.md).
-3. **Einrichten** — Web-UI unter `http://<geräte-ip>/` öffnen, Lüfter anlegen, Pins
-   zuweisen, ggf. Mindest-Start kalibrieren: **[USAGE.md](docs/USAGE.md)**.
-4. **Anbinden (optional)** — MQTT-Broker eintragen, in der Home-Automation steuern:
-   **[MQTT.md](docs/MQTT.md)**.
+1. **Wire the fans** to allowed pins: [WIRING.md](docs/WIRING.md).
+2. **Install the firmware.** A new board needs it once over USB, built with **PSRAM disabled** and a partition scheme
+   with two app slots: [BUILD.md](docs/BUILD.md). After that, download `fan_controller.ino.bin` from the
+   [latest release](https://github.com/krobipd/esp32-s3-eth-fan-controller/releases/latest) and upload it in the web
+   interface under **Firmware**.
+3. **Set up the fans** at `http://<device-ip>/`: name, pins and, if needed, the minimum start value:
+   [USAGE.md](docs/USAGE.md).
+4. **Connect MQTT** if you want to control the fans from your home automation: [MQTT.md](docs/MQTT.md).
 
-## 📡 MQTT in Kürze
+Do not cut the power during the first 90 seconds after an update, the device is still checking the new firmware.
+
+> PSRAM has to stay disabled because it occupies GPIO 33–37, which are used for speed signals here. Details in
+> [HARDWARE.md](docs/HARDWARE.md).
+
+## MQTT
 
 ```
-<prefix>/<deviceId>/info/status   online/offline   (retained, Last-Will)
-<prefix>/<deviceId>/info/version  Firmware-Version (retained)
-<prefix>/<deviceId>/info/ip       aktuelle IP      (retained)
-<prefix>/<deviceId>/<fan>/speed    Ist-Stellwert 0–100 %   (retained)
-<prefix>/<deviceId>/<fan>/set      Befehl 0–100
-<prefix>/<deviceId>/<fan>/rpm      Drehzahl
+<prefix>/<deviceId>/info/status    online/offline (retained, last will)
+<prefix>/<deviceId>/info/version   firmware version (retained)
+<prefix>/<deviceId>/info/ip        current IP address (retained)
+<prefix>/<deviceId>/<fan>/speed    current value 0–100 % (retained)
+<prefix>/<deviceId>/<fan>/set      command 0–100
+<prefix>/<deviceId>/<fan>/rpm      speed
 ```
-Beispiel: `esp/ws-s3eth-1A2B3C/fan-a/set` = `60`. Details: [MQTT.md](docs/MQTT.md).
 
-## 🗂️ Repo-Struktur
+Example: `esp/ws-s3eth-1A2B3C/fan-a/set` = `60`.
 
-| Pfad | Inhalt |
+## Documentation
+
+The detailed documentation is in German.
+
+| | |
 |---|---|
-| `fan_controller/` | Firmware (`.ino`, `fw_util.h`, `net_eth.h`, `concurrency.h`, generiertes `ui_asset.h`) |
-| `ui/index.html` | Web-UI (Quelle) |
-| `tools/build_ui.sh` | erzeugt `ui_asset.h` aus der UI |
-| `tools/mock_api.py` | Mock-API für UI-Entwicklung ohne Gerät |
-| `tests/host/` | Host-Unittests (Logik ohne Hardware) |
-| `docs/` | Dokumentation (siehe oben) |
+| [HARDWARE.md](docs/HARDWARE.md) | board, Arduino settings, pins |
+| [WIRING.md](docs/WIRING.md) | connecting fans, power and signals |
+| [BUILD.md](docs/BUILD.md) | building, updating, recovery |
+| [USAGE.md](docs/USAGE.md) | web interface, setup, calibration |
+| [MQTT.md](docs/MQTT.md) | topics, ioBroker, Home Assistant |
+| [API.md](docs/API.md) | HTTP and JSON interface |
 
-## 📄 Lizenz
+## Building
 
-Veröffentlicht unter der **MIT-Lizenz** — Firmware für eigene Hardware, Nutzung auf eigenes
-Risiko, ohne Gewähr.
+Needs arduino-cli with the ESP32 core 3.3.8 and the library ESP32MQTTClient 1.1.3.
 
+```sh
+arduino-cli compile --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc --output-dir dist fan_controller
+bash tools/run_tests.sh        # tests of the logic and the web interface, no device needed
+bash tools/test_mock.sh        # tests against the device mock
+python3 tools/mock_api.py      # web interface without a device: http://127.0.0.1:8077
 ```
-MIT License
 
-Copyright (c) 2026 krobi
+| Path | Content |
+|---|---|
+| `fan_controller` | firmware |
+| `ui/index.html` | web interface, embedded with `tools/build_ui.sh` |
+| `tests/host` | tests of the logic |
+| `tools` | build, test and release scripts, device mock |
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Code comments and log files are in German.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+## Changelog
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
+All changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## Support Development
+
+Fan Controller is free and open source. If you find it useful, consider buying me a coffee:
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?style=for-the-badge&logo=ko-fi)](https://ko-fi.com/krobipd)
+[![PayPal](https://img.shields.io/badge/Donate-PayPal-blue.svg?style=for-the-badge)](https://paypal.me/krobipd)
+
+## License
+
+[MIT](LICENSE). Use at your own risk, without warranty. This is an independent project and not affiliated with
+Waveshare or Espressif.
