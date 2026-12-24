@@ -102,9 +102,15 @@ do_flash() {
   # `-f` unterdrueckt allerdings den Antwortrumpf, also Status und Rumpf getrennt einsammeln,
   # damit der Grund der Ablehnung tatsaechlich im Terminal steht.
   local rumpf status
-  rumpf="$(curl -sS --max-time 120 -X POST --data-binary @"$BIN" \
+  rumpf="$(curl -sS --max-time "${FANCTL_OTA_MAX:-120}" -X POST --data-binary @"$BIN" \
        -H 'Content-Type: application/octet-stream' \
-       -w '\n%{http_code}' "http://$DEVICE/ota")" || die "OTA-Upload: keine Verbindung zum Geraet"
+       -w '\n%{http_code}' "http://$DEVICE/ota")" || {
+    # Das Geraet schliesst die Verbindung beim Neustart nicht immer, und seine Antwort traegt
+    # keine Laenge: curl wartet dann bis zum Zeitlimit, obwohl das Abbild laengst angenommen ist
+    # (24.12.2026). Mit bestaetigter Antwort geht es weiter, die Versionspruefung unten entscheidet.
+    [[ "$rumpf" == *'"ok":true'* ]] || die "OTA-Upload: keine Antwort vom Geraet"
+    echo "Antwort ist da, die Verbindung blieb offen — weiter mit der Pruefung."
+  }
   status="${rumpf##*$'\n'}"
   rumpf="${rumpf%$'\n'*}"
   echo "$rumpf"
