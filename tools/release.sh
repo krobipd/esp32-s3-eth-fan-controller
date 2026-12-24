@@ -5,13 +5,13 @@
 # nichts wird automatisch verkettet. FLASH ist ein eigener Schritt, NUR nach ausdrücklicher Freigabe.
 #
 #   build                        UI-Build + Host-Tests + Compile (grün = Voraussetzung für jeden Release)
-#   prep    <version> <notes>    auf Feature-Branch: FW_VERSION bumpen, build, commit, push, PR öffnen
-#   publish <version> <notes>    nach CI-grün: PR squash-mergen, main nachziehen (HEAD prüfen), Tag + GitHub-Release
+#   prep    <version>            auf Feature-Branch: FW_VERSION bumpen, build, commit, push, PR öffnen
+#   publish <version>            nach CI-grün: PR squash-mergen, main nachziehen (HEAD prüfen), Tag + GitHub-Release mit Image
 #   flash   <version>            NUR nach „ja, flash": OTA-Flash des gebauten Images + Health-Check
 #
 # version = Semver x.y.z (FW_VERSION im .ino ist die EINZIGE Versionsquelle).
-# notes   = Pfad zu einer Release-Notes-Datei (1. Zeile = Commit-/PR-/Release-Titel, Rest = Body).
-# Env:  FANCTL_DEVICE (OTA-Ziel, default fan-controller.local; fürs Flashen besser die IP setzen) · ARDUINO_CLI (Pfad zur arduino-cli).
+# Der Text für Commit, PR und Release ist der Abschnitt "## x.y.z" aus CHANGELOG.md (englisch). Fehlt er, bricht das Skript ab.
+# Env:  COMMIT_FOOTER / PR_FOOTER (letzter Absatz von Commit bzw. PR-Text, optional) · FANCTL_DEVICE (OTA-Ziel, default fan-controller.local; fürs Flashen besser die IP setzen) · ARDUINO_CLI (Pfad zur arduino-cli).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,6 +27,12 @@ die()    { echo "FEHLER: $*" >&2; exit 1; }
 vcode()  { grep -oE '#define FW_VERSION "[0-9]+\.[0-9]+\.[0-9]+"' "$INO" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+'; }
 semver() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Version muss x.y.z sein: '$1'"; }
 
+notes() {   # Abschnitt der Version aus CHANGELOG.md
+  local t; t="$(awk -v v="## $1" '$0==v{a=1;next} /^## /{a=0} a' CHANGELOG.md | sed '/./,$!d')"
+  [[ -n "$t" ]] || die "CHANGELOG.md hat keinen Abschnitt '## $1'"
+  printf '%s\n' "$t"
+}
+
 do_build() {
   # Reihenfolge: UI zuerst erzeugen (die Testkette prueft, ob ui_asset.h dazu passt),
   # dann die ganze geraetelose Pruefung, erst danach compilieren.
@@ -38,8 +44,8 @@ do_build() {
 }
 
 do_prep() {
-  local ver="${1:?Version fehlt (arg1)}" notes="${2:?Notes-Datei fehlt (arg2)}"; semver "$ver"
-  [[ -f "$notes" ]] || die "Notes-Datei nicht gefunden: $notes"
+  local ver="${1:?Version fehlt (arg1)}" text; semver "$ver"
+  text="$(notes "$ver")"
   local br; br="$(git branch --show-current)"
   [[ "$br" != "main" && -n "$br" ]] || die "Nicht von main releasen — erst Feature-Branch anlegen + Änderungen committen"
   # Ohne "sed -i": BSD-sed verlangt dort ein Suffix-Argument, GNU-sed hielte es für das Skript.
@@ -51,30 +57,32 @@ do_prep() {
   # darauf, dass die Ignorier-Regeln lueckenlos sind. Ein Teil davon liegt in
   # .git/info/exclude, und die wandert NICHT mit dem Repo: in einem frischen Clone auf einem
   # anderen Rechner gaebe es diesen Schutz gar nicht.
-  git add fan_controller ui tools tests docs .github README.md LICENSE .gitignore
+  git add fan_controller ui tools tests docs .github README.md README.de.md CHANGELOG.md LICENSE .gitignore
   git status --short
-  git commit -F "$notes"
+  git commit -m "v$ver" -m "$text" ${COMMIT_FOOTER:+-m "$COMMIT_FOOTER"}
   git push -u origin "$br"
-  gh pr create --base main --title "v$ver" --body-file "$notes"
+  gh pr create --base main --title "v$ver" --body "$text${PR_FOOTER:+$'\n\n'$PR_FOOTER}"
   echo
   echo ">> PREP fertig. PR ist offen (Branch '$br'). Nächstes: CI grün abwarten + PR prüfen,"
-  echo ">> dann:  bash tools/release.sh publish $ver $notes"
+  echo ">> dann:  bash tools/release.sh publish $ver"
 }
 
 do_publish() {
-  local ver="${1:?Version fehlt (arg1)}" notes="${2:?Notes-Datei fehlt (arg2)}"; semver "$ver"
-  [[ -f "$notes" ]] || die "Notes-Datei nicht gefunden: $notes"
+  local ver="${1:?Version fehlt (arg1)}" text; semver "$ver"
+  text="$(notes "$ver")"
   local br; br="$(git branch --show-current)"
   [[ "$br" != "main" && -n "$br" ]] || die "publish vom Feature-Branch aus aufrufen (der gemergt werden soll)"
   local pr; pr="$(gh pr view "$br" --json number -q .number 2>/dev/null)" || die "Kein PR für Branch '$br'"
   gh pr checks "$pr" >/dev/null || die "CI für PR #$pr nicht grün/komplett — Merge abgebrochen"
+  [[ -f "$BIN" ]] || die "Kein Image ($BIN) — erst 'build' laufen lassen, es gehört ans Release"
   local before after; before="$(git rev-parse origin/main)"
   gh pr merge "$pr" --squash --admin --delete-branch
   git checkout main && git pull --ff-only origin main
   after="$(git rev-parse origin/main)"
   [[ "$before" != "$after" ]] || die "main-HEAD hat sich NICHT bewegt — Merge nicht erfolgt, KEIN Release"
   echo "main HEAD jetzt: $(git rev-parse --short HEAD)"
-  gh release create "v$ver" --target main --title "v$ver" --notes-file "$notes"
+  (cd "$OUT" && sha256sum fan_controller.ino.bin > SHA256SUMS.txt)
+  gh release create "v$ver" --target main --title "Fan Controller $ver" --notes "$text" "$BIN" "$OUT/SHA256SUMS.txt"
   git branch -D "$br" 2>/dev/null || true; git remote prune origin >/dev/null 2>&1 || true
   echo
   echo ">> PUBLISH fertig: v$ver auf main + GitHub-Release (Tag auf $(git rev-parse --short HEAD))."
@@ -133,5 +141,5 @@ case "${1:-}" in
   prep)    shift; do_prep    "$@" ;;
   publish) shift; do_publish "$@" ;;
   flash)   shift; do_flash   "$@" ;;
-  *) echo "Usage: bash tools/release.sh {build | prep <ver> <notes> | publish <ver> <notes> | flash <ver>}"; exit 1 ;;
+  *) echo "Usage: bash tools/release.sh {build | prep <ver> | publish <ver> | flash <ver>}"; exit 1 ;;
 esac
